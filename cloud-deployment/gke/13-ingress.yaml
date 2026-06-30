@@ -1,0 +1,38 @@
+# GKE Ingress -> GCP external L7 HTTP(S) Load Balancer (ULO1/ULO3 public cloud access).
+# Replaces the local NodePort access model with a managed load balancer and a public IP.
+# Host-based routing: the dashboard on one host, the API on an api.* host (the frontend's
+# API base URL must be set to the api host for cloud use - see 10-frontend.yaml note).
+#
+# Optional production add-ons (commented): a reserved global static IP and a
+# Google-managed TLS certificate for HTTPS.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: healthcare-ingress
+  namespace: healthcare
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+    # kubernetes.io/ingress.global-static-ip-name: "healthcare-ip"
+    # networking.gke.io/managed-certificates: "healthcare-cert"
+spec:
+  rules:
+    - host: healthcare.REPLACE_DOMAIN
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: healthcare-frontend
+                port:
+                  number: 80
+    - host: api.healthcare.REPLACE_DOMAIN
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: appointment-service
+                port:
+                  number: 3000

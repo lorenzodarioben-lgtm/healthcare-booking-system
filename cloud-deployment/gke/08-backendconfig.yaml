@@ -1,0 +1,33 @@
+# GKE BackendConfig objects (cloud.google.com/v1) that tell the GCP L7 HTTP(S)
+# Load Balancer how to health-check each backend. Referenced by Service annotations.
+# Backend health check targets /ready; frontend targets /.
+---
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: appointment-backendconfig
+  namespace: healthcare
+spec:
+  healthCheck:
+    checkIntervalSec: 15
+    timeoutSec: 5
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+    type: HTTP
+    requestPath: /ready
+    port: 3000
+---
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: frontend-backendconfig
+  namespace: healthcare
+spec:
+  healthCheck:
+    checkIntervalSec: 15
+    timeoutSec: 5
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+    type: HTTP
+    requestPath: /
+    port: 80

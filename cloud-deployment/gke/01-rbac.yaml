@@ -1,0 +1,38 @@
+# Least-privilege RBAC for the appointment-service (ULO1, ULO2).
+# Namespaced ServiceAccount + Role + RoleBinding granting only `get` on
+# ConfigMaps and Secrets. The application receives config via environment-variable
+# injection and does not otherwise call the Kubernetes API, so this is intentionally minimal.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: appointment-service-sa
+  namespace: healthcare
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: appointment-service-read-config
+  namespace: healthcare
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+      - secrets
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: appointment-service-read-config
+  namespace: healthcare
+subjects:
+  - kind: ServiceAccount
+    name: appointment-service-sa
+    namespace: healthcare
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: appointment-service-read-config

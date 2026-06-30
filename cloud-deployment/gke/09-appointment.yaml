@@ -1,0 +1,195 @@
+# Appointment Service (backend) Deployment + ClusterIP Service for GKE.
+# Cloud differences vs local: Docker Hub image + imagePullPolicy: Always,
+# production-intent 2 replicas, container-native load balancing (NEG) and a
+# BackendConfig health check so it can sit behind the GKE Ingress L7 load balancer.
+# Service names (postgres, redis, rabbitmq, notification-service) are unchanged
+# because every component lives in the same `healthcare` namespace.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: appointment-service
+  namespace: healthcare
+  labels:
+    app: appointment-service
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"default": "appointment-backendconfig"}'
+spec:
+  type: ClusterIP
+  selector:
+    app: appointment-service
+  ports:
+    - protocol: TCP
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: appointment-service
+  namespace: healthcare
+  labels:
+    app: appointment-service
+    component: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: appointment-service
+  template:
+    metadata:
+      labels:
+        app: appointment-service
+        component: backend
+    spec:
+      serviceAccountName: appointment-service-sa
+      initContainers:
+        - name: wait-for-postgres
+          image: docker.io/REPLACE_DOCKERHUB_USER/appointment-service:v1
+          imagePullPolicy: Always
+          command:
+            - node
+            - -e
+          args:
+            - |
+              const net = require("net");
+              const host = process.env.DB_HOST || "postgres";
+              const port = Number(process.env.DB_PORT || 5432);
+              const deadline = Date.now() + 60000;
+              function check() {
+                const socket = net.createConnection({ host, port }, () => {
+                  console.log(`PostgreSQL is reachable at ${host}:${port}`);
+                  socket.end();
+                  process.exit(0);
+                });
+                socket.setTimeout(2000);
+                socket.on("timeout", () => socket.destroy(new Error("timeout")));
+                socket.on("error", (error) => {
+                  if (Date.now() >= deadline) {
+                    console.error(`PostgreSQL was not reachable at ${host}:${port}: ${error.message}`);
+                    process.exit(1);
+                  }
+                  console.log(`Waiting for PostgreSQL at ${host}:${port}...`);
+                  setTimeout(check, 2000);
+                });
+              }
+              check();
+          env:
+            - name: DB_HOST
+              value: postgres
+            - name: DB_PORT
+              value: "5432"
+      containers:
+        - name: appointment-service
+          image: docker.io/REPLACE_DOCKERHUB_USER/appointment-service:v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          env:
+            - name: APP_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: appointment-config
+                  key: APP_NAME
+            - name: ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: appointment-config
+                  key: ENV
+            - name: DB_HOST
+              value: postgres
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: healthcare
+            - name: NOTIFICATION_URL
+              value: http://notification-service:4000
+            - name: RABBITMQ_ENABLED
+              value: "true"
+            - name: RABBITMQ_URL
+              value: http://rabbitmq:15672
+            - name: RABBITMQ_QUEUE
+              value: appointment.notifications
+            - name: RABBITMQ_USER
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-secret
+                  key: RABBITMQ_DEFAULT_USER
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-secret
+                  key: RABBITMQ_DEFAULT_PASS
+            - name: REDIS_ENABLED
+              value: "true"
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: RATE_LIMIT_ENABLED
+              value: "true"
+            - name: RATE_LIMIT_WINDOW_SECONDS
+              value: "60"
+            - name: RATE_LIMIT_MAX_REQUESTS
+              value: "30"
+            - name: AUTH_ENABLED
+              value: "true"
+            - name: AUTH_REQUIRED_FOR_CRUD
+              value: "false"
+            - name: SESSION_ENABLED
+              value: "true"
+            - name: SESSION_TTL_SECONDS
+              value: "1800"
+            - name: SESSION_KEY_PREFIX
+              value: healthcare:session
+            - name: TOKEN_TTL_SECONDS
+              value: "3600"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: JWT_SECRET
+            - name: DEMO_ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: DEMO_ADMIN_USER
+            - name: DEMO_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: DEMO_ADMIN_PASSWORD
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

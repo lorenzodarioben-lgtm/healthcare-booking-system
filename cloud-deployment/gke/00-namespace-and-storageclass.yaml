@@ -1,0 +1,25 @@
+# GKE deployment package - namespace + StorageClass
+# All cloud resources are isolated under the `healthcare` namespace.
+# The StorageClass uses cost-conscious standard persistent disks (pd-standard)
+# via the GKE Compute Engine persistent disk CSI driver.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: healthcare
+  labels:
+    app.kubernetes.io/name: healthcare-booking-system
+    app.kubernetes.io/part-of: healthcare-booking-system
+    app.kubernetes.io/managed-by: kubectl
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: healthcare-hdd
+provisioner: pd.csi.storage.gke.io
+parameters:
+  type: pd-standard          # standard HDD-backed persistent disk; cheaper than pd-ssd
+  # Standard persistent disk for cost-conscious demo deployments.
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain        # protect demo data; delete manually when no longer needed
+allowVolumeExpansion: true

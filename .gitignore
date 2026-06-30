@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+.npmrc
+
+# Credentials and key material
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+*.kubeconfig
+
+# Logs and test output
+*.log
+npm-debug.log*
+coverage/
+
+# Local build/archive output
+dist/
+build/
+*.zip
+*.tgz
+tmp/
+temp/
+
+# Tool and OS noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Rendered cloud manifest copies
+cloud-deployment/gke/.rendered/
