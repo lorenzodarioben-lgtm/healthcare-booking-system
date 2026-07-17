@@ -1,13 +1,16 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const { AppError } = require("../http/errors");
 
-function createAuthService(config = { enabled: false }, repositories = {}) {
+function createAuthService(config = { enabled: false }, repositories = {}, sessionStore = { create: async () => {}, isActive: async () => true, revoke: async () => {}, status: () => ({ enabled: false }) }) {
   function disabled() { throw new AppError({ code: "AUTH_DISABLED", message: "Authentication is not configured", status: 503 }); }
   return {
-    status: () => ({ enabled: Boolean(config.enabled), tokenType: "Bearer", provider: config.enabled ? "local-demo" : null }),
-    issue(user) {
-      const token = jwt.sign({ sub: user.email, role: user.role, patientId: user.patientId || undefined }, config.jwtSecret, { algorithm: "HS256", expiresIn: config.jwtTtl, issuer: "healthcare-booking-api", audience: "healthcare-booking-web" });
+    status: () => ({ enabled: Boolean(config.enabled), tokenType: "Bearer", provider: config.enabled ? "local" : null, sessions: sessionStore.status() }),
+    async issue(user) {
+      const sessionId = crypto.randomUUID();
+      await sessionStore.create(sessionId, { sub: user.email, role: user.role });
+      const token = jwt.sign({ sub: user.email, role: user.role, patientId: user.patientId || undefined, sid: sessionId }, config.jwtSecret, { algorithm: "HS256", expiresIn: config.jwtTtl, issuer: "healthcare-booking-api", audience: "healthcare-booking-web" });
       return { token, tokenType: "Bearer", expiresIn: config.jwtTtl, user: { email: user.email, role: user.role } };
     },
     async login({ email, password }) {
@@ -30,18 +33,22 @@ function createAuthService(config = { enabled: false }, repositories = {}) {
       const user = await repositories.users.create({ email: normalisedEmail, passwordHash: await bcrypt.hash(password, 12), role: "patient", patientId: patient.id });
       return this.issue(user);
     },
-    verify(token) {
+    async verify(token) {
       if (!config.enabled) disabled();
-      try { return jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"], issuer: "healthcare-booking-api", audience: "healthcare-booking-web" }); }
+      let claims;
+      try { claims = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"], issuer: "healthcare-booking-api", audience: "healthcare-booking-web" }); }
       catch { throw new AppError({ code: "UNAUTHORIZED", message: "A valid access token is required", status: 401 }); }
-    }
+      if (!(await sessionStore.isActive(claims.sid))) throw new AppError({ code: "UNAUTHORIZED", message: "A valid access token is required", status: 401 });
+      return claims;
+    },
+    async logout(token) { const claims = await this.verify(token); await sessionStore.revoke(claims.sid); }
   };
 }
 
 function requireAuthentication(authService) {
   return (req, res, next) => {
     const match = (req.get("authorization") || "").match(/^Bearer\s+(.+)$/i);
-    try { req.auth = authService.verify(match?.[1]); return next(); } catch (error) { return next(error); }
+    Promise.resolve(authService.verify(match?.[1])).then((claims) => { req.auth = claims; next(); }).catch(next);
   };
 }
 

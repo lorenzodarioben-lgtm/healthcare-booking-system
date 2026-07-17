@@ -13,12 +13,12 @@ test("auth service persists a patient account with a bcrypt password and signed 
   assert.notEqual(users[0].passwordHash, "correct-horse-battery-staple");
   const result = await auth.login({ email: "avery@example.test", password: "correct-horse-battery-staple" });
   assert.equal(result.tokenType, "Bearer");
-  const claims = auth.verify(result.token);
+  const claims = await auth.verify(result.token);
   assert.equal(claims.sub, "avery@example.test");
   assert.equal(claims.role, "patient");
 });
 
 test("auth service rejects invalid passwords and modified JWTs", async () => {
   await assert.rejects(() => auth.login({ email: "avery@example.test", password: "not-the-password" }), { code: "INVALID_CREDENTIALS" });
-  assert.throws(() => auth.verify("invalid.token.value"), { code: "UNAUTHORIZED" });
+  await assert.rejects(() => auth.verify("invalid.token.value"), { code: "UNAUTHORIZED" });
 });
