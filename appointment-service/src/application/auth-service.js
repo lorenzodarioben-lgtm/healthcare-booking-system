@@ -17,12 +17,8 @@ function createAuthService(config = { enabled: false }, repositories = {}, sessi
       if (!config.enabled) disabled();
       const normalisedEmail = email.toLowerCase();
       const user = repositories.users && await repositories.users.findByEmail(normalisedEmail);
-      const fallback = config.demoAdminEmail && config.demoAdminPasswordHash && normalisedEmail === config.demoAdminEmail.toLowerCase()
-        ? { email: config.demoAdminEmail, passwordHash: config.demoAdminPasswordHash, role: "admin", patientId: null }
-        : null;
-      const account = user || fallback;
-      if (!account || !(await bcrypt.compare(password, account.passwordHash))) throw new AppError({ code: "INVALID_CREDENTIALS", message: "Email or password is incorrect", status: 401 });
-      return this.issue(account);
+      if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw new AppError({ code: "INVALID_CREDENTIALS", message: "Email or password is incorrect", status: 401 });
+      return this.issue(user);
     },
     async registerPatient({ fullName, email, password, phone = "", dateOfBirth = "" }) {
       if (!config.enabled) disabled();

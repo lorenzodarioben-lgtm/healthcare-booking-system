@@ -1,6 +1,6 @@
 # Redis cache Deployment + ClusterIP Service.
 # Used by the backend for optional /specialists caching, fail-open rate limiting,
-# and demo admin session storage. On GKE the official redis:7-alpine image is
+# and token-session revocation. On GKE the official redis:7-alpine image is
 # pulled from Docker Hub (no imagePullPolicy: Never).
 ---
 apiVersion: v1

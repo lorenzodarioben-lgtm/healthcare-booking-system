@@ -1,0 +1,14 @@
+{
+  "name": "healthcare-booking-system-tooling",
+  "private": true,
+  "scripts": {
+    "lint": "eslint appointment-service/src notification-service/src notification-service/server.js scripts/verify-repository.mjs",
+    "format:check": "prettier --check README.md docs/*.md docs/openapi.yaml .github/workflows/ci.yml package.json eslint.config.mjs scripts/verify-repository.mjs",
+    "verify:repository": "node scripts/verify-repository.mjs"
+  },
+  "devDependencies": {
+    "eslint": "9.20.1",
+    "globals": "15.14.0",
+    "prettier": "3.5.3"
+  }
+}

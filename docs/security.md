@@ -1,0 +1,26 @@
+# Security model and limitations
+
+## Implemented controls
+
+- **Identity:** local passwords are hashed with bcrypt; access tokens are HS256 JWTs with issuer/audience checks.
+- **Authorization:** patients can only list, read, update, or delete appointments whose `patientId` matches their token. Patient records, clinician writes, and availability writes require `admin`.
+- **Input handling:** Zod schemas validate route parameters, query filters, request payloads, and many public responses. PostgreSQL calls use parameterized values.
+- **Errors and logs:** error responses avoid infrastructure detail in production. Structured request logs redact authorization, cookie, password, token, and secret fields.
+- **Abuse control:** Redis-backed rate limiting is bounded and has an explicit status endpoint. Availability and conflict checks constrain appointment writes.
+- **Sessions:** when Redis is enabled, a signed token must also have an active server-side session; Redis failure is fail-closed for token validation.
+- **Messaging:** RabbitMQ uses an AMQP endpoint, durable topic exchange, publisher confirms, retry/dead-letter handling, and idempotency keys.
+- **Runtime:** application images run non-root; Compose and app Kubernetes manifests use read-only root filesystems, dropped capabilities, no-new-privileges, resource limits, probes, and temporary writable mounts only where needed.
+- **Secrets:** `.env*`, key material, common service-account files, and build output are ignored. Repository manifests contain placeholders only.
+
+## Required deployment work
+
+Before any real deployment, provide unique secrets through a managed secret system; use TLS end to end; configure trusted proxy and CORS origins; implement backup/restore drills; monitor dead-letter queues; establish alert thresholds; test incident response; and perform privacy, legal, threat-model, and penetration-test reviews appropriate to the jurisdiction and data handled.
+
+The Kubernetes network policies are examples. Enforcement depends on the chosen CNI and must be staged in an isolated namespace. The supplied GKE manifests also use placeholder registries, domains, and credentials.
+
+## Deliberate limitations
+
+- No MFA, password-reset, email verification, account lockout, audit-log retention policy, or external identity provider is implemented.
+- No clinical consent, medical-record, billing, real reminder, or real notification-provider integration exists.
+- Redis rate limiting intentionally fails open to preserve basic service availability; protect public deployment with an edge rate limiter/WAF as well.
+- This project has not completed a security audit, penetration test, privacy assessment, availability exercise, or formal WCAG audit. It must not be represented as certified or production-ready for handling sensitive health information without those activities.

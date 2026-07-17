@@ -25,8 +25,6 @@ const rawEnvironmentSchema = z.object({
   TRUST_PROXY: boolean(false),
   JWT_SECRET: z.string().optional(),
   JWT_TTL: z.string().regex(/^\d+[smhd]$/).optional().default("1h"),
-  DEMO_ADMIN_EMAIL: z.string().email().optional(),
-  DEMO_ADMIN_PASSWORD_HASH: z.string().regex(/^\$2[aby]\$.{56}$/).optional(),
   REDIS_ENABLED: boolean(false),
   REDIS_URL: z.string().url().optional().default("redis://redis:6379"),
   REDIS_SESSION_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).optional().default(3600),
@@ -65,7 +63,7 @@ function readRuntimeConfig(environment) {
     rateLimit: { enabled: env.RATE_LIMIT_ENABLED, maxRequests: env.RATE_LIMIT_MAX_REQUESTS, windowSeconds: env.RATE_LIMIT_WINDOW_SECONDS },
     rabbitmq: { enabled: env.RABBITMQ_ENABLED, url: env.RABBITMQ_URL, exchange: env.RABBITMQ_EXCHANGE },
     logging: { enabled: true, level: env.LOG_LEVEL },
-    auth: authEnabled ? { enabled: true, jwtSecret: env.JWT_SECRET, jwtTtl: env.JWT_TTL, demoAdminEmail: env.DEMO_ADMIN_EMAIL, demoAdminPasswordHash: env.DEMO_ADMIN_PASSWORD_HASH } : { enabled: false },
+    auth: authEnabled ? { enabled: true, jwtSecret: env.JWT_SECRET, jwtTtl: env.JWT_TTL } : { enabled: false },
     database: { host: env.DB_HOST, port: env.DB_PORT, database: env.DB_NAME, user: env.DB_USER, password: env.DB_PASSWORD || "healthcare-development-only" }
   };
 }

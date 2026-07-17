@@ -48,7 +48,7 @@ See `deploy-gke.ps1` for the exact command sequence. High level:
 
 ## Production Considerations
 
-- `frontend/index.html` targets the local backend at `http://localhost:30007`; cloud builds should point to the deployed API host.
+- The frontend uses same-origin `/api` routing outside localhost; its Nginx container proxies to the in-namespace appointment service.
 - Placeholders only are committed for Secrets. Use Secret Manager, External Secrets, or a similar tool for real deployments.
 - Use TLS and a custom domain for real traffic.
 - Consider Cloud SQL instead of in-cluster PostgreSQL for production operations.

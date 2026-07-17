@@ -1,1377 +1,354 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
-  title: Healthcare Appointment Booking System API
-  version: 1.0.0
-  description: |
-    OpenAPI reference for the Healthcare Appointment Booking System.
-    The backend is exposed locally through NodePort 30007. The notification-service
-    is internal-only through Kubernetes ClusterIP. Appointment confirmations use
-    RabbitMQ asynchronously when enabled, with direct HTTP notification fallback.
+  title: Healthcare Booking API
+  version: 2.0.0
+  description: Patient self-service and role-separated administrator API. This is an engineering reference, not a clinical-system certification.
 servers:
   - url: http://localhost:30007
-    description: Local Docker Desktop Kubernetes NodePort for appointment-service
-tags:
-  - name: Health
-  - name: Auth
-  - name: Appointments
-  - name: Patients
-  - name: Doctors
-  - name: Specialists
-  - name: Cache
-  - name: Rate Limiting
-  - name: Messaging
-  - name: Observability
-  - name: HPA Demo
-  - name: Notification Service
 paths:
-  /health:
-    get:
-      tags: [Health]
-      summary: Health check with ConfigMap values and PostgreSQL connectivity
+  /auth/register:
+    post:
+      summary: Register a patient and return a bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Registration"
       responses:
-        "200":
-          description: Backend is running and PostgreSQL is connected.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/HealthResponse"
-        "500":
-          description: Backend process is running, but database connectivity failed.
-  /live:
-    get:
-      tags: [Health]
-      summary: Liveness probe endpoint
-      description: Does not query PostgreSQL.
-      responses:
-        "200":
-          description: Node.js process is alive.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LiveResponse"
-  /ready:
-    get:
-      tags: [Health]
-      summary: Readiness probe endpoint
-      description: Queries PostgreSQL with SELECT 1 before the pod receives traffic.
-      responses:
-        "200":
-          description: Backend is ready and database is connected.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReadyResponse"
-        "503":
-          description: Backend is not ready because database connectivity failed.
-  /auth/status:
-    get:
-      tags: [Auth]
-      summary: Authentication and Redis session status
-      description: Reports demo authentication settings. CRUD remains open unless AUTH_REQUIRED_FOR_CRUD is enabled.
-      responses:
-        "200":
-          description: Authentication scaffold status.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthStatus"
+        "201":
+          {
+            description: Registered,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/LoginResponse" } },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /auth/login:
     post:
-      tags: [Auth]
-      summary: Demo bearer-token login
+      summary: Sign in with email and password
       requestBody:
         required: true
         content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LoginInput"
+          {
+            application/json:
+              { schema: { $ref: "#/components/schemas/Login" } },
+          }
       responses:
         "200":
-          description: Bearer token issued.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BearerLoginResponse"
-        "401":
-          description: Invalid credentials.
-  /auth/verify:
+          {
+            description: Authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/LoginResponse" } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/me:
     get:
-      tags: [Auth]
-      summary: Verify bearer token
-      security:
-        - bearerAuth: []
+      security: [{ bearerAuth: [] }]
+      summary: Return the caller role and scoped patient ID
       responses:
-        "200":
-          description: Token is valid.
-        "401":
-          description: Missing or invalid token.
-  /auth/session/login:
-    post:
-      tags: [Auth]
-      summary: Create Redis-backed session
-      description: Creates an opaque Redis-backed session ID. If Redis is unavailable, this endpoint returns 503 while appointment CRUD remains unaffected.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LoginInput"
-      responses:
-        "201":
-          description: Redis-backed session created.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SessionLoginResponse"
-        "401":
-          description: Invalid credentials.
-        "503":
-          description: Redis session storage unavailable.
-  /auth/session/status:
-    get:
-      tags: [Auth]
-      summary: Check Redis-backed session status
-      description: Accepts X-Session-Id or Authorization: Session <sessionId>. Without a session ID, it reports configured Redis session readiness and authenticated=false.
-      parameters:
-        - name: X-Session-Id
-          in: header
-          required: false
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Session status returned.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SessionStatus"
-        "503":
-          description: Redis session storage unavailable.
-  /auth/session/logout:
-    post:
-      tags: [Auth]
-      summary: Delete Redis-backed session
-      description: Accepts X-Session-Id, Authorization: Session <sessionId>, or a JSON body with sessionId.
-      parameters:
-        - name: X-Session-Id
-          in: header
-          required: false
-          schema:
-            type: string
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                sessionId:
-                  type: string
-      responses:
-        "200":
-          description: Session deleted or was already absent.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SessionLogoutResponse"
-        "400":
-          description: No session ID supplied.
-        "503":
-          description: Redis session storage unavailable.
-  /admin/system-summary:
-    get:
-      tags: [Auth]
-      summary: Protected admin system summary
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: Protected runtime summary.
-        "401":
-          description: Missing or invalid token.
-  /appointments:
-    get:
-      tags: [Appointments]
-      summary: List appointments
-      responses:
-        "200":
-          description: Ordered list of appointments from PostgreSQL.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Appointment"
-    post:
-      tags: [Appointments]
-      summary: Create appointment
-      description: |
-        Creates an appointment in PostgreSQL. After a successful insert, the backend
-        dispatches a guarded, non-blocking confirmation to the internal notification-service.
-        Notification failure never makes appointment creation fail. The route is protected
-        by fail-open Redis-backed rate limiting.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AppointmentInput"
-            examples:
-              booked:
-                value:
-                  patientName: Demo Patient
-                  specialist: General Practitioner
-                  date: 2026-06-01 09:00 AM
-                  status: Booked
-                  notes: Demo appointment
-      responses:
-        "201":
-          description: Appointment created.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Appointment"
-        "400":
-          description: Validation failed.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "429":
-          description: Redis-backed rate limit exceeded.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RateLimitError"
-  /appointments/{id}:
-    get:
-      tags: [Appointments]
-      summary: Get appointment by id
-      parameters:
-        - $ref: "#/components/parameters/AppointmentId"
-      responses:
-        "200":
-          description: Appointment found.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Appointment"
-        "400":
-          description: Invalid appointment id.
-        "404":
-          description: Appointment not found.
-    put:
-      tags: [Appointments]
-      summary: Update appointment
-      description: Protected by fail-open Redis-backed rate limiting.
-      parameters:
-        - $ref: "#/components/parameters/AppointmentId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AppointmentInput"
-      responses:
-        "200":
-          description: Appointment updated.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Appointment"
-        "400":
-          description: Invalid appointment id or invalid request body.
-        "404":
-          description: Appointment not found.
-        "429":
-          description: Redis-backed rate limit exceeded.
-    delete:
-      tags: [Appointments]
-      summary: Delete appointment
-      description: Protected by fail-open Redis-backed rate limiting.
-      parameters:
-        - $ref: "#/components/parameters/AppointmentId"
-      responses:
-        "200":
-          description: Appointment deleted.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    example: Appointment deleted successfully
-        "400":
-          description: Invalid appointment id.
-        "404":
-          description: Appointment not found.
-        "429":
-          description: Redis-backed rate limit exceeded.
-  /patients:
-    get:
-      tags: [Patients]
-      summary: List patients
-      responses:
-        "200":
-          description: Ordered list of patient records from PostgreSQL.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Patient"
-    post:
-      tags: [Patients]
-      summary: Create patient
-      description: Protected by fail-open Redis-backed rate limiting.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PatientInput"
-      responses:
-        "201":
-          description: Patient created.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Patient"
-        "400":
-          description: Validation failed.
-        "409":
-          description: Patient email already exists.
-        "429":
-          description: Redis-backed rate limit exceeded.
-  /patients/{id}:
-    get:
-      tags: [Patients]
-      summary: Get patient by id
-      parameters:
-        - $ref: "#/components/parameters/RecordId"
-      responses:
-        "200":
-          description: Patient found.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Patient"
-        "400":
-          description: Invalid patient id.
-        "404":
-          description: Patient not found.
-    put:
-      tags: [Patients]
-      summary: Update patient
-      description: Protected by fail-open Redis-backed rate limiting.
-      parameters:
-        - $ref: "#/components/parameters/RecordId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PatientInput"
-      responses:
-        "200":
-          description: Patient updated.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Patient"
-        "400":
-          description: Invalid patient id or invalid request body.
-        "404":
-          description: Patient not found.
-        "409":
-          description: Patient email already exists.
-        "429":
-          description: Redis-backed rate limit exceeded.
-    delete:
-      tags: [Patients]
-      summary: Delete patient
-      description: Protected by fail-open Redis-backed rate limiting.
-      parameters:
-        - $ref: "#/components/parameters/RecordId"
-      responses:
-        "200":
-          description: Patient deleted.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    example: Patient deleted successfully
-        "400":
-          description: Invalid patient id.
-        "404":
-          description: Patient not found.
-        "429":
-          description: Redis-backed rate limit exceeded.
+        "200": { description: Current identity }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /doctors:
     get:
-      tags: [Doctors]
-      summary: List doctors
+      summary: Browse clinicians
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - {
+            name: specialty,
+            in: query,
+            schema: { type: string, maxLength: 120 },
+          }
       responses:
         "200":
-          description: Ordered list of doctor records from PostgreSQL.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Doctor"
+          {
+            description: Clinicians,
+            headers: { X-Pagination: { schema: { type: string } } },
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: array,
+                        items: { $ref: "#/components/schemas/Doctor" },
+                      },
+                  },
+              },
+          }
     post:
-      tags: [Doctors]
-      summary: Create doctor
-      description: Protected by fail-open Redis-backed rate limiting.
+      security: [{ bearerAuth: [] }]
+      summary: Add a clinician (administrator only)
       requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DoctorInput"
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/Doctor" } },
+            },
+        }
+      responses:
+        "201": { description: Created }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /doctors/{id}/availability:
+    get:
+      summary: Read weekly clinician availability
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          {
+            description: Weekly slots,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: array,
+                        items:
+                          { $ref: "#/components/schemas/AvailabilitySlot" },
+                      },
+                  },
+              },
+          }
+    put:
+      security: [{ bearerAuth: [] }]
+      summary: Replace availability (administrator only)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                {
+                  schema:
+                    {
+                      type: array,
+                      items: { $ref: "#/components/schemas/AvailabilitySlot" },
+                    },
+                },
+            },
+        }
+      responses:
+        "200": { description: Updated }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /appointments:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List scoped patient or administrator appointments
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+        - {
+            name: status,
+            in: query,
+            schema: { type: string, enum: [Booked, Completed, Cancelled] },
+          }
+      responses:
+        "200":
+          {
+            description: Appointments,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: array,
+                        items: { $ref: "#/components/schemas/Appointment" },
+                      },
+                  },
+              },
+          }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Book an available future appointment
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/AppointmentRequest" } },
+            },
+        }
       responses:
         "201":
-          description: Doctor created.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Doctor"
-        "400":
-          description: Validation failed.
-        "429":
-          description: Redis-backed rate limit exceeded.
-  /doctors/{id}:
+          {
+            description: Booked,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Appointment" } },
+              },
+          }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /appointments/{id}:
     get:
-      tags: [Doctors]
-      summary: Get doctor by id
-      parameters:
-        - $ref: "#/components/parameters/RecordId"
+      security: [{ bearerAuth: [] }]
+      summary: Read a role-scoped appointment
+      parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200":
-          description: Doctor found.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Doctor"
-        "400":
-          description: Invalid doctor id.
-        "404":
-          description: Doctor not found.
+        "200": { description: Appointment }
+        "404": { description: Not found or not visible to the caller }
     put:
-      tags: [Doctors]
-      summary: Update doctor
-      description: Protected by fail-open Redis-backed rate limiting.
-      parameters:
-        - $ref: "#/components/parameters/RecordId"
+      security: [{ bearerAuth: [] }]
+      summary: Reschedule, update, or cancel a visible appointment
+      parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DoctorInput"
-      responses:
-        "200":
-          description: Doctor updated.
+        {
+          required: true,
           content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Doctor"
-        "400":
-          description: Invalid doctor id or invalid request body.
-        "404":
-          description: Doctor not found.
-        "429":
-          description: Redis-backed rate limit exceeded.
-    delete:
-      tags: [Doctors]
-      summary: Delete doctor
-      description: Protected by fail-open Redis-backed rate limiting.
-      parameters:
-        - $ref: "#/components/parameters/RecordId"
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/AppointmentRequest" } },
+            },
+        }
       responses:
-        "200":
-          description: Doctor deleted.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    example: Doctor deleted successfully
-        "400":
-          description: Invalid doctor id.
-        "404":
-          description: Doctor not found.
-        "429":
-          description: Redis-backed rate limit exceeded.
-  /specialists:
+        "200": { description: Updated }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /patients:
     get:
-      tags: [Specialists]
-      summary: List specialists
-      description: |
-        Returns static demo specialist data. Redis is used as an optional cache
-        when enabled. The endpoint still works if Redis is unavailable.
+      security: [{ bearerAuth: [] }]
+      summary: List patient records (administrator only)
       responses:
-        "200":
-          description: Specialist list.
-          headers:
-            X-Cache:
-              description: Cache result, for example MISS, HIT, FALLBACK, or BYPASS.
-              schema:
-                type: string
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Specialist"
-  /cache/status:
+        "200": { description: Patients }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /health:
     get:
-      tags: [Cache]
-      summary: Redis cache status
-      description: Reports optional Redis cache status for the `/specialists` endpoint.
+      summary: Service and database health
       responses:
-        "200":
-          description: Cache status.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CacheStatus"
-  /rate-limit/status:
+        {
+          "200": { description: Healthy },
+          "503": { description: Database unavailable },
+        }
+  /ready:
     get:
-      tags: [Rate Limiting]
-      summary: Redis-backed rate limit status
-      description: |
-        Reports the fail-open Redis-backed rate limiter protecting `/load`,
-        mutating appointment routes, mutating patient routes, and mutating
-        doctor routes.
+      summary: Database-backed readiness probe
       responses:
-        "200":
-          description: Rate limit status.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RateLimitStatus"
-  /stats:
+        { "200": { description: Ready }, "503": { description: Not ready } }
+  /live:
     get:
-      tags: [Observability]
-      summary: Dashboard statistics
-      description: PostgreSQL-backed appointment counts and runtime metadata.
-      responses:
-        "200":
-          description: Dashboard statistics.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/StatsResponse"
+      summary: Process liveness probe
+      responses: { "200": { description: Alive } }
   /metrics:
     get:
-      tags: [Observability]
-      summary: Prometheus-style metrics
-      description: Plain-text Prometheus-compatible metrics generated without an external metrics library.
+      summary: Prometheus metrics
       responses:
-        "200":
-          description: Metrics in Prometheus text exposition format.
-          content:
-            text/plain:
-              schema:
-                type: string
-                example: |
-                  healthcare_appointments_total 3
-                  healthcare_database_connected 1
-  /queue/status:
-    get:
-      tags: [Messaging]
-      summary: RabbitMQ queue status
-      description: Reports backend connectivity to the RabbitMQ async notification queue. Queue publishing is fail-open and falls back to direct notification-service HTTP dispatch.
-      responses:
-        "200":
-          description: RabbitMQ status.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueueStatus"
-  /load:
-    get:
-      tags: [HPA Demo]
-      summary: Demo-only CPU load endpoint
-      description: Generates bounded CPU work for the HPA demo. Does not touch PostgreSQL or appointment data. Protected by fail-open Redis-backed rate limiting.
-      parameters:
-        - name: durationMs
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 5000
-            default: 3000
-      responses:
-        "200":
-          description: CPU load completed.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LoadResponse"
-        "429":
-          description: Redis-backed rate limit exceeded.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RateLimitError"
-  /notifications:
-    get:
-      tags: [Notification Service]
-      summary: List internal notification events
-      description: Internal notification-service endpoint. Reachable inside the cluster at `http://notification-service:4000/notifications`.
-      servers:
-        - url: http://notification-service:4000
-          description: Internal ClusterIP service
-      responses:
-        "200":
-          description: Notification list.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/NotificationList"
-    post:
-      tags: [Notification Service]
-      summary: Record internal notification event
-      description: Internal simulated confirmation endpoint. Does not send real email or SMS.
-      servers:
-        - url: http://notification-service:4000
-          description: Internal ClusterIP service
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/NotificationInput"
-      responses:
-        "201":
-          description: Notification recorded in memory.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Notification"
-  /notification-health:
-    get:
-      tags: [Notification Service]
-      summary: Documentation alias for notification-service GET /health
-      description: |
-        The actual runtime path is `GET /health` on the internal notification-service
-        server at `http://notification-service:4000/health`. This alias avoids clashing
-        with the backend `/health` path in this single OpenAPI document.
-      servers:
-        - url: http://notification-service:4000
-          description: Internal ClusterIP service
-      responses:
-        "200":
-          description: Notification service health.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/NotificationHealth"
-  /notification-queue-status:
-    get:
-      tags: [Notification Service]
-      summary: Documentation alias for notification-service GET /queue/status
-      description: |
-        The actual runtime path is `GET /queue/status` on the internal
-        notification-service at `http://notification-service:4000/queue/status`.
-      servers:
-        - url: http://notification-service:4000
-          description: Internal ClusterIP service
-      responses:
-        "200":
-          description: Notification-service RabbitMQ consumer status.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/NotificationQueueStatus"
+        {
+          "200":
+            {
+              description: Metrics,
+              content: { text/plain: { schema: { type: string } } },
+            },
+        }
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
-    AppointmentId:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: integer
-        minimum: 1
-      example: 1
-    RecordId:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: integer
-        minimum: 1
-      example: 1
+    Id:
+      {
+        name: id,
+        in: path,
+        required: true,
+        schema: { type: integer, minimum: 1 },
+      }
+    Page:
+      {
+        name: page,
+        in: query,
+        schema: { type: integer, minimum: 1, default: 1 },
+      }
+    PageSize:
+      {
+        name: pageSize,
+        in: query,
+        schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+      }
+  responses:
+    ValidationError: { description: Invalid request }
+    Unauthorized: { description: Valid bearer token required }
+    Forbidden: { description: Administrator permission required }
+    Conflict: { description: Conflicting account or appointment state }
   schemas:
-    LoginInput:
+    Registration:
       type: object
-      required: [username, password]
+      required: [fullName, email, password]
       properties:
-        username:
-          type: string
-          example: replace-with-demo-admin-user
-        password:
-          type: string
-          example: replace-with-demo-admin-password
-    AuthStatus:
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 12 }
+        phone: { type: string, maxLength: 40 }
+        dateOfBirth: { type: string, format: date }
+    Login:
       type: object
+      required: [email, password]
       properties:
-        enabled:
-          type: boolean
-          example: true
-        authRequiredForCrud:
-          type: boolean
-          example: false
-        tokenType:
-          type: string
-          example: Bearer
-        tokenTtlSeconds:
-          type: integer
-          example: 3600
-        redisSessions:
-          type: object
-          properties:
-            enabled:
-              type: boolean
-              example: true
-            redisBacked:
-              type: boolean
-              example: true
-            ttlSeconds:
-              type: integer
-              example: 1800
-            keyPrefix:
-              type: string
-              example: healthcare:session
-    BearerLoginResponse:
+        {
+          email: { type: string, format: email },
+          password: { type: string, minLength: 8 },
+        }
+    LoginResponse:
       type: object
+      required: [token, tokenType, expiresIn, user]
       properties:
-        token:
-          type: string
-          example: <jwt>
-        tokenType:
-          type: string
-          example: Bearer
-        expiresInSeconds:
-          type: integer
-          example: 3600
-    SessionLoginResponse:
-      type: object
-      properties:
-        sessionId:
-          type: string
-          example: <session-id>
-        tokenType:
-          type: string
-          example: Session
-        expiresInSeconds:
-          type: integer
-          example: 1800
-        session:
-          $ref: "#/components/schemas/SessionRecord"
-        storage:
-          type: object
-          properties:
-            type:
-              type: string
-              example: redis
-            host:
-              type: string
-              example: redis
-            port:
-              type: integer
-              example: 6379
-            keyPrefix:
-              type: string
-              example: healthcare:session
-    SessionStatus:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-          example: true
-        redisBacked:
-          type: boolean
-          example: true
-        authenticated:
-          type: boolean
-          example: true
-        ttlSeconds:
-          type: integer
-          nullable: true
-          example: 1795
-        session:
-          $ref: "#/components/schemas/SessionRecord"
-        redis:
-          type: object
-          properties:
-            enabled:
-              type: boolean
-              example: true
-            connected:
-              type: boolean
-              example: true
-            host:
-              type: string
-              example: redis
-            port:
-              type: integer
-              example: 6379
-    SessionRecord:
-      type: object
-      properties:
-        username:
-          type: string
-          example: admin
-        role:
-          type: string
-          example: admin
-        createdAt:
-          type: string
-          example: 2026-05-25T06:45:00.000Z
-        expiresAt:
-          type: string
-          example: 2026-05-25T07:15:00.000Z
-        podName:
-          type: string
-          example: appointment-service-abc123
-    SessionLogoutResponse:
-      type: object
-      properties:
-        message:
-          type: string
-          example: Session logged out
-        deleted:
-          type: boolean
-          example: true
-    Appointment:
-      type: object
-      required: [id, patientName, specialist, date, status, notes]
-      properties:
-        id:
-          type: integer
-          example: 1
-        patientName:
-          type: string
-          example: John Smith
-        specialist:
-          type: string
-          example: Cardiologist
-        date:
-          type: string
-          example: 2026-04-15 10:00 AM
-        status:
-          type: string
-          enum: [Booked, Completed, Cancelled]
-          example: Booked
-        notes:
-          type: string
-          example: ""
-    AppointmentInput:
-      type: object
-      required: [patientName, specialist, date]
-      properties:
-        patientName:
-          type: string
-          minLength: 2
-          example: Demo Patient
-        specialist:
-          type: string
-          example: General Practitioner
-        date:
-          type: string
-          example: 2026-06-01 09:00 AM
-        status:
-          type: string
-          enum: [Booked, Completed, Cancelled]
-          default: Booked
-        notes:
-          type: string
-          default: ""
-    Patient:
-      type: object
-      required: [id, fullName, email, phone, dateOfBirth, notes]
-      properties:
-        id:
-          type: integer
-          example: 1
-        fullName:
-          type: string
-          example: John Smith
-        email:
-          type: string
-          example: john.smith@example.invalid
-        phone:
-          type: string
-          example: "+61 400 000 001"
-        dateOfBirth:
-          type: string
-          example: 1988-02-14
-        notes:
-          type: string
-          example: Prefers morning appointments
-    PatientInput:
-      type: object
-      required: [fullName, email]
-      properties:
-        fullName:
-          type: string
-          minLength: 2
-          example: Olivia Martin
-        email:
-          type: string
-          example: olivia.martin@example.invalid
-        phone:
-          type: string
-          default: ""
-        dateOfBirth:
-          type: string
-          default: ""
-        notes:
-          type: string
-          default: ""
+        token: { type: string }
+        tokenType: { const: Bearer }
+        expiresIn: { type: string }
+        user:
+          {
+            type: object,
+            properties:
+              {
+                email: { type: string },
+                role: { enum: [patient, admin, doctor] },
+              },
+          }
     Doctor:
-      type: object
-      required: [id, fullName, specialty, location, availableDays, notes]
-      properties:
-        id:
-          type: integer
-          example: 1
-        fullName:
-          type: string
-          example: Dr Emily Carter
-        specialty:
-          type: string
-          example: Cardiologist
-        location:
-          type: string
-          example: Melbourne Clinic
-        availableDays:
-          type: array
-          items:
-            type: string
-          example: [Monday, Wednesday, Friday]
-        notes:
-          type: string
-          example: Accepting new patients
-    DoctorInput:
       type: object
       required: [fullName, specialty, location]
       properties:
-        fullName:
-          type: string
-          minLength: 2
-          example: Dr Amelia Nguyen
-        specialty:
-          type: string
-          example: General Practitioner
-        location:
-          type: string
-          example: Melbourne Clinic
-        availableDays:
-          type: array
-          items:
-            type: string
-          example: [Tuesday, Thursday]
-        notes:
-          type: string
-          default: ""
-    Specialist:
+        id: { type: integer }
+        fullName: { type: string }
+        specialty: { type: string }
+        location: { type: string }
+        availableDays: { type: array, items: { type: string } }
+        notes: { type: string }
+    AvailabilitySlot:
       type: object
-      required: [id, name, specialty, location, availableDays]
+      required: [dayOfWeek, startTime, endTime]
       properties:
-        id:
-          type: integer
-          example: 1
-        name:
-          type: string
-          example: Dr Emily Carter
-        specialty:
-          type: string
-          example: Cardiologist
-        location:
-          type: string
-          example: Melbourne Clinic
-        availableDays:
-          type: array
-          items:
-            type: string
-          example: [Monday, Wednesday, Friday]
-    HealthResponse:
+        {
+          dayOfWeek: { type: integer, minimum: 0, maximum: 6 },
+          startTime: { type: string, pattern: '^\\d{2}:\\d{2}(:\\d{2})?$' },
+          endTime: { type: string, pattern: '^\\d{2}:\\d{2}(:\\d{2})?$' },
+        }
+    AppointmentRequest:
       type: object
+      required: [patientName, specialist, date]
       properties:
-        status:
-          type: string
-          example: OK
-        message:
-          type: string
-          example: Appointment service is running
-        appName:
-          type: string
-          example: Appointment Service
-        environment:
-          type: string
-          example: development
-        database:
-          type: string
-          example: connected
-        dbHost:
-          type: string
-          example: postgres
-    LiveResponse:
-      type: object
-      properties:
-        status:
-          type: string
-          example: alive
-        podName:
-          type: string
-          example: appointment-service-abc123
-        uptimeSeconds:
-          type: number
-          example: 42.1
-    ReadyResponse:
+        patientName: { type: string }
+        specialist: { type: string }
+        date: { type: string, format: date-time }
+        patientId: { type: integer }
+        doctorId: { type: integer }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        status: { enum: [Booked, Completed, Cancelled] }
+        notes: { type: string }
+    Appointment:
       allOf:
-        - $ref: "#/components/schemas/LiveResponse"
+        - $ref: "#/components/schemas/AppointmentRequest"
         - type: object
-          properties:
-            database:
-              type: string
-              example: connected
-            dbHost:
-              type: string
-              example: postgres
-    CacheStatus:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-          example: true
-        connected:
-          type: boolean
-          example: true
-        host:
-          type: string
-          example: redis
-        port:
-          type: integer
-          example: 6379
-        cacheKey:
-          type: string
-          example: healthcare:specialists
-        ttlSeconds:
-          type: integer
-          example: 300
-        cachedEndpoint:
-          type: string
-          example: /specialists
-        lastSpecialistsCache:
-          type: string
-          example: hit
-        lastCheckAt:
-          type: string
-          nullable: true
-          example: 2026-05-24T16:20:20.574Z
-        lastError:
-          type: string
-          nullable: true
-    RateLimitStatus:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-          example: true
-        failOpen:
-          type: boolean
-          example: true
-        windowSeconds:
-          type: integer
-          example: 60
-        maxRequests:
-          type: integer
-          example: 30
-        keyPrefix:
-          type: string
-          example: healthcare:rate-limit
-        redisEnabled:
-          type: boolean
-          example: true
-        redisConnected:
-          type: boolean
-          example: true
-        redisHost:
-          type: string
-          example: redis
-        redisPort:
-          type: integer
-          example: 6379
-        protectedRoutes:
-          type: array
-          items:
-            type: object
-            properties:
-              method:
-                type: string
-                example: POST
-              path:
-                type: string
-                example: /appointments
-              route:
-                type: string
-                example: create-appointment
-        lastCheckAt:
-          type: string
-          nullable: true
-          example: 2026-05-25T16:45:12.000Z
-        lastDecision:
-          type: string
-          example: allowed
-        lastError:
-          type: string
-          nullable: true
-    RateLimitError:
-      type: object
-      properties:
-        error:
-          type: string
-          example: Too many requests
-        message:
-          type: string
-          example: Rate limit exceeded for this endpoint. Please retry later.
-        route:
-          type: string
-          example: create-appointment
-        limit:
-          type: integer
-          example: 30
-        windowSeconds:
-          type: integer
-          example: 60
-        failOpen:
-          type: boolean
-          example: true
-    StatsResponse:
-      type: object
-      properties:
-        totalAppointments:
-          type: integer
-          example: 3
-        uniqueSpecialists:
-          type: integer
-          example: 3
-        bookedAppointments:
-          type: integer
-          example: 3
-        cancelledAppointments:
-          type: integer
-          example: 0
-        completedAppointments:
-          type: integer
-          example: 0
-        databaseStatus:
-          type: string
-          example: connected
-        podName:
-          type: string
-          example: appointment-service-abc123
-        environment:
-          type: string
-          example: development
-        appName:
-          type: string
-          example: Appointment Service
-    LoadResponse:
-      type: object
-      properties:
-        status:
-          type: string
-          example: completed
-        message:
-          type: string
-          example: CPU load generated for HPA demonstration
-        requestedDurationMs:
-          type: integer
-          example: 1000
-        actualDurationMs:
-          type: integer
-          example: 1000
-        iterations:
-          type: integer
-          example: 123456
-        podName:
-          type: string
-          example: appointment-service-abc123
-    NotificationInput:
-      type: object
-      properties:
-        appointmentId:
-          type: integer
-          example: 5
-        patientName:
-          type: string
-          example: Demo Patient
-        specialist:
-          type: string
-          example: General Practitioner
-        date:
-          type: string
-          example: 2026-06-01 09:00 AM
-        status:
-          type: string
-          example: Booked
-        message:
-          type: string
-          example: Appointment Booked for Demo Patient
-    Notification:
-      allOf:
-        - $ref: "#/components/schemas/NotificationInput"
-        - type: object
-          properties:
-            id:
-              type: integer
-              example: 1
-            timestamp:
-              type: string
-              example: 2026-05-24T15:03:27.332Z
-            podName:
-              type: string
-              example: notification-service-abc123
-            source:
-              type: string
-              enum: [rabbitmq, direct-http]
-              example: rabbitmq
-    NotificationList:
-      type: object
-      properties:
-        count:
-          type: integer
-          example: 1
-        podName:
-          type: string
-          example: notification-service-abc123
-        notifications:
-          type: array
-          items:
-            $ref: "#/components/schemas/Notification"
-    NotificationHealth:
-      type: object
-      properties:
-        status:
-          type: string
-          example: OK
-        service:
-          type: string
-          example: notification-service
-        notificationsStored:
-          type: integer
-          example: 1
-        podName:
-          type: string
-          example: notification-service-abc123
-        uptimeSeconds:
-          type: number
-          example: 41.0
-        rabbitmq:
-          $ref: "#/components/schemas/NotificationQueueStatus"
-    QueueStatus:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-          example: true
-        connected:
-          type: boolean
-          example: true
-        failOpen:
-          type: boolean
-          example: true
-        managementUrl:
-          type: string
-          example: http://rabbitmq:15672
-        queue:
-          type: string
-          example: appointment.notifications
-        messagesReady:
-          type: integer
-          nullable: true
-          example: 0
-        messagesUnacknowledged:
-          type: integer
-          nullable: true
-          example: 0
-        consumers:
-          type: integer
-          nullable: true
-          example: 0
-        lastPublish:
-          type: string
-          example: queued
-        lastCheckAt:
-          type: string
-          nullable: true
-          example: 2026-05-24T21:40:17.071Z
-        lastError:
-          type: string
-          nullable: true
-          example: null
-        fallbackUrl:
-          type: string
-          example: http://notification-service:4000
-    NotificationQueueStatus:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-          example: true
-        connected:
-          type: boolean
-          example: true
-        managementUrl:
-          type: string
-          example: http://rabbitmq:15672
-        queue:
-          type: string
-          example: appointment.notifications
-        pollIntervalMs:
-          type: integer
-          example: 3000
-        consumedCount:
-          type: integer
-          example: 1
-        lastMessageAt:
-          type: string
-          nullable: true
-          example: 2026-05-24T21:40:47.358Z
-        lastPollAt:
-          type: string
-          nullable: true
-          example: 2026-05-24T21:41:14.343Z
-        lastError:
-          type: string
-          nullable: true
-          example: null
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          type: string
-          example: Invalid appointment request
-        details:
-          type: array
-          items:
-            type: string
+          required: [id]
+          properties: { id: { type: integer } }

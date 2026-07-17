@@ -8,9 +8,9 @@ Docker Compose provides a fast local runtime for the full stack without requirin
 
 - `frontend` - Nginx static frontend, mapped to `localhost:30080`.
 - `appointment-service` - Node.js backend, mapped to `localhost:30007`.
-- `notification-service` - internal notification microservice, also mapped to `localhost:14000` for local inspection.
+- `notification-service` - internal notification worker with no browser-facing host port.
 - `postgres` - PostgreSQL 16 with a named volume.
-- `redis` - Redis 7 with a named volume for specialist caching, rate limiting, and demo admin sessions.
+- `redis` - Redis 7 with a named volume for clinician caching, rate limiting, and token-session revocation.
 - `rabbitmq` - RabbitMQ with the management plugin, mapped to `localhost:15672` for local queue inspection.
 - `prometheus` - scrapes backend `/metrics`, mapped to `localhost:30090`.
 - `grafana` - preconfigured dashboard service, mapped to `localhost:30300`.
@@ -43,4 +43,4 @@ docker compose down -v
 
 ## Scope
 
-Docker Compose is useful for local development and quick review. The Kubernetes manifests remain the primary infrastructure examples for orchestration, autoscaling, health probes, RBAC, and availability configuration.
+Docker Compose is useful for local development and quick review. Run migrations and create an administrator account explicitly after startup; no committed demo administrator credential exists. See the root README and [deployment guide](deployment.md) for the full setup sequence.

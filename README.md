@@ -1,185 +1,92 @@
-# Healthcare Appointment Booking System
+# Healthcare Booking System
 
-A containerized healthcare booking demo that runs across Docker Compose, local Kubernetes, and a Google Kubernetes Engine manifest set. The project is structured to show a realistic multi-service application: a static frontend, an Express appointment API, PostgreSQL persistence, Redis caching and rate limiting, RabbitMQ-backed notification events, and Prometheus/Grafana observability.
+A patient-first appointment-booking application with a deliberately separate administrator workspace. It is a working engineering reference, not a production clinical system.
 
-## Highlights
+Patients can register, sign in, browse clinicians, inspect availability, book, reschedule, cancel, and review their own appointment history. Administrators use `/admin.html` to manage clinicians, availability, patient records, appointments, and runtime status. Patient screens do not render administrative controls, and the API separately enforces patient and administrator roles.
 
-- Appointment, patient, and doctor registry APIs built with Node.js and Express.
-- PostgreSQL StatefulSet with persistent storage for application data.
-- Redis for optional specialist caching, fail-open rate limiting, and demo admin sessions.
-- RabbitMQ queue path for appointment confirmation events, with HTTP fallback.
-- Internal notification service that records simulated confirmation events.
-- Nginx-hosted frontend for booking, editing, filtering, and deleting appointments.
-- Kubernetes manifests for Deployments, Services, ConfigMaps, Secrets, RBAC, HPA, PDBs, StatefulSets, and health probes.
-- Local Prometheus and Grafana stack for backend metrics.
-- GKE-ready manifest package with namespace isolation, cloud storage, NetworkPolicies, BackendConfig, HPA, PDBs, and Ingress.
-- GitHub Actions workflow for dependency install, service tests, and configuration validation.
+The product direction is calm, clinically trustworthy, and efficient: restrained colour, legible type, clear booking status, generous spacing, explicit form feedback, keyboard navigation, visible focus treatment, semantic HTML, live-region feedback, and reduced-motion support. The implementation targets WCAG 2.2 AA practices; it has **not** received a formal accessibility certification or assistive-technology audit.
 
 ## Architecture
 
 ```text
 Browser
-  -> Nginx frontend
-  -> appointment-service
-       -> PostgreSQL
-       -> Redis
-       -> RabbitMQ
-       -> notification-service
+  -> Nginx frontend (/ patient workspace, /admin.html administrator workspace)
+  -> Express appointment API
+       -> PostgreSQL (appointments, accounts, availability)
+       -> Redis (optional cache, rate limits, token session revocation)
+       -> RabbitMQ topic exchange -> notification worker
 
-Prometheus -> appointment-service /metrics
-Grafana    -> Prometheus
+Prometheus -> /metrics <- Grafana
 ```
 
-The appointment service remains stateless. Persistent data lives in PostgreSQL, cached data and sessions live in Redis, and asynchronous notification work is passed through RabbitMQ.
+See [Architecture](docs/architecture.md) for module and data-flow detail.
 
-## Repository Layout
+## Quick start
 
-| Path | Purpose |
-| --- | --- |
-| `appointment-service/` | Express backend, database setup, auth/session scaffold, API tests. |
-| `notification-service/` | Internal Express service for simulated appointment confirmations. |
-| `frontend/` | Static HTML/CSS/JavaScript UI served by Nginx. |
-| `k8s/` | Local Docker Desktop Kubernetes manifests. |
-| `cloud-deployment/gke/` | GKE-oriented manifests and deployment helper. |
-| `docs/` | API reference, OpenAPI spec, and local Docker Compose notes. |
-| `scripts/` | Build, deploy, smoke-test, verification, and safe CRUD helpers. |
-| `.github/workflows/ci.yml` | CI workflow for tests and config validation. |
+1. Copy `.env.example` to `.env` and replace every `replace-with-*` value. Use a unique JWT secret of at least 32 characters and a strong PostgreSQL password.
+2. Start the local stack:
 
-## Local Run With Docker Compose
+   ```powershell
+   docker compose up --build
+   ```
 
-Docker Compose is the quickest way to run the full stack locally:
+3. Create the database schema and seed non-sensitive sample directory data:
 
-```powershell
-docker compose --env-file .env.example up --build
-```
+   ```powershell
+   docker compose exec appointment-service npm run migrate
+   docker compose exec appointment-service npm run seed
+   ```
 
-Useful local URLs:
+4. Create a local administrator account (this is intentionally not a demo credential):
 
-| Service | URL |
-| --- | --- |
-| Frontend | `http://localhost:30080` |
-| Backend health | `http://localhost:30007/health` |
-| Backend API | `http://localhost:30007/appointments` |
-| Prometheus | `http://localhost:30090` |
-| Grafana | `http://localhost:30300` |
-| RabbitMQ management | `http://localhost:15672` |
+   ```powershell
+   docker compose exec -e ADMIN_EMAIL=admin@example.test -e ADMIN_PASSWORD='use-a-long-unique-local-password' appointment-service npm run bootstrap:admin
+   ```
 
-Stop without deleting volumes:
+5. Open the patient experience at `http://localhost:30080` or the dedicated administrator workspace at `http://localhost:30080/admin.html`.
 
-```powershell
-docker compose down
-```
+The backend is available at `http://localhost:30007`; RabbitMQ management is `http://localhost:15672`. The notification container has no host port because it is an internal worker.
 
-Remove local Compose data deliberately:
+Use `docker compose down` to stop the stack. `docker compose down -v` also removes local database and message-broker data.
 
-```powershell
-docker compose down -v
-```
-
-## Local Kubernetes
-
-The Kubernetes manifests are designed for Docker Desktop Kubernetes and local images. Build images first:
-
-```powershell
-.\scripts\build-images.ps1
-```
-
-Apply the current stack in a safe order:
-
-```powershell
-.\scripts\deploy-current-stack.ps1
-```
-
-Run a quick runtime check:
-
-```powershell
-.\scripts\smoke-test.ps1
-```
-
-Run the fuller read-only verification script:
-
-```powershell
-.\scripts\verify-system.ps1
-```
-
-Local Kubernetes URLs:
-
-| Service | URL |
-| --- | --- |
-| Frontend | `http://localhost:30080` |
-| Backend | `http://localhost:30007` |
-| Prometheus | `http://localhost:30090` |
-| Grafana | `http://localhost:30300` |
-| RabbitMQ management | `http://localhost:31672` |
-
-The local manifests use `imagePullPolicy: Never` for locally built application images. External images such as Redis, RabbitMQ, Prometheus, and Grafana are pulled normally.
-
-## API Surface
-
-Primary backend endpoints:
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `GET` | `/live` | Liveness probe. |
-| `GET` | `/ready` | Readiness probe with PostgreSQL check. |
-| `GET` | `/health` | Runtime status and database connectivity. |
-| `GET` | `/appointments` | List appointments. |
-| `POST` | `/appointments` | Create an appointment. |
-| `GET` | `/appointments/:id` | Fetch one appointment. |
-| `PUT` | `/appointments/:id` | Update an appointment. |
-| `DELETE` | `/appointments/:id` | Delete an appointment. |
-| `GET` | `/patients` | List patient records. |
-| `GET` | `/doctors` | List doctor records. |
-| `GET` | `/specialists` | Return the cached specialist list. |
-| `GET` | `/cache/status` | Redis cache status. |
-| `GET` | `/rate-limit/status` | Redis-backed rate limiter status. |
-| `GET` | `/queue/status` | RabbitMQ publishing status. |
-| `GET` | `/metrics` | Prometheus text metrics. |
-| `GET` | `/stats` | Dashboard statistics. |
-| `GET` | `/load` | Bounded CPU load endpoint for HPA testing. |
-
-See [docs/api-reference.md](docs/api-reference.md) and [docs/openapi.yaml](docs/openapi.yaml) for the full contract.
-
-## Tests
-
-Install and run backend tests:
+## Development and verification
 
 ```powershell
 cd appointment-service
 npm.cmd ci
 npm.cmd test
-cd ..
-```
-
-Install and run notification-service tests:
-
-```powershell
-cd notification-service
+cd ../notification-service
 npm.cmd ci
 npm.cmd test
 cd ..
+.\scripts\test-frontend.ps1
 ```
 
-The tests import the Express apps directly and use fixtures/mocks where needed, so they do not require a live Kubernetes cluster.
+The appointment service suite includes unit tests, HTTP integration tests, and a browser-equivalent patient journey that registers an account, books, reschedules, cancels, reviews history, and verifies that a patient cannot access administration. It does not require a live Docker or Kubernetes runtime.
 
-## CI
+## API and operations
 
-The GitHub Actions workflow in `.github/workflows/ci.yml` runs:
+- [API reference](docs/api-reference.md)
+- [OpenAPI description](docs/openapi.yaml)
+- [Deployment guide](docs/deployment.md)
+- [Security model and limits](docs/security.md)
 
-- `npm ci` and `npm test` for `appointment-service`.
-- `npm ci` and `npm test` for `notification-service`.
-- `docker compose config`.
-- A manifest listing check for `k8s/*.yaml`.
+`/health`, `/ready`, `/live`, and `/metrics` support runtime monitoring. `/cache/status` and `/rate-limit/status` show bounded operational state without returning credentials. Notification delivery is simulated: the worker records events and does not send email or SMS.
 
-## Cloud Deployment
+## Repository layout
 
-The `cloud-deployment/gke/` folder contains an ordered GKE manifest package. It adapts the local stack for a managed Kubernetes cluster by adding namespace isolation, cloud persistent disks, Ingress, BackendConfig, GKE-enforced NetworkPolicies, registry-hosted images, HPA, and PDBs.
+| Path                    | Purpose                                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `frontend/`             | Patient UI, separately mounted admin UI, and Nginx same-origin API proxy.                                        |
+| `appointment-service/`  | Express API, role authorization, migrations, PostgreSQL repositories, and tests.                                 |
+| `notification-service/` | AMQP consumer with retry, dead-letter, and idempotency behaviour.                                                |
+| `k8s/`                  | Local Kubernetes examples with probes, resource limits, runtime hardening, and prepared network-policy examples. |
+| `cloud-deployment/gke/` | GKE-oriented manifests with Ingress, HPA, PDB, and namespace-scoped policy examples.                             |
+| `docs/`                 | Architecture, deployment, security, and API documentation.                                                       |
 
-Before applying the cloud package, replace placeholder image names and secret values. Real credentials, project IDs, and public IPs should not be committed.
+## Scope and limitations
 
-## Scope Notes
-
-- The notification service simulates confirmations and does not send real email or SMS.
-- Demo credentials and Kubernetes Secret values are placeholders only.
-- The local Ingress and local hardening NetworkPolicy manifests are included as prepared examples, but the local Docker Desktop runtime uses NodePort access.
-- Production hardening would need TLS, managed secret storage, stronger auth policies, alerting, backup/restore planning, and capacity sizing.
+- This project is not a medical record, clinical decision, billing, reminder, or real-message-delivery system.
+- Secret manifests contain placeholders only. Use a managed secret solution and rotate credentials before any real deployment.
+- Kubernetes manifests have been statically checked but not deployed to a real cluster in this change; network policies must be staged with the selected CNI.
+- Production use requires an independent threat model, privacy/legal review, audited backups and restore testing, TLS, alerting, availability testing, and formal accessibility evaluation.

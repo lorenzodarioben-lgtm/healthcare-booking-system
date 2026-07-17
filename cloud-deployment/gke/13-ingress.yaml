@@ -1,7 +1,7 @@
 # GKE Ingress -> GCP external L7 HTTP(S) Load Balancer (ULO1/ULO3 public cloud access).
 # Replaces the local NodePort access model with a managed load balancer and a public IP.
-# Host-based routing: the dashboard on one host, the API on an api.* host (the frontend's
-# API base URL must be set to the api host for cloud use - see 10-frontend.yaml note).
+# The patient/admin frontend receives browser traffic; its same-origin /api proxy
+# routes API requests to appointment-service inside the namespace.
 #
 # Optional production add-ons (commented): a reserved global static IP and a
 # Google-managed TLS certificate for HTTPS.
