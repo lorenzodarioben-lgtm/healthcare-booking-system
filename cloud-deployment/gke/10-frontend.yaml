@@ -1,11 +1,9 @@
 # Frontend (Nginx static dashboard) Deployment + ClusterIP Service for GKE.
 # Uses NEG + a BackendConfig so it sits behind the GKE Ingress L7 load balancer.
 #
-# MIGRATION NOTE: the frontend currently calls the backend at http://localhost:30007.
-# For a real cloud deployment, the frontend's API base URL must point at the public
-# API host fronted by the Ingress (e.g. https://api.healthcare.<domain>). This is a
-# build-time change to frontend/index.html and is intentionally left as a documented
-# migration step rather than silently changing the working local demo.
+# The frontend uses same-origin /api routing outside localhost; Nginx proxies it
+# to appointment-service within the namespace, so browser credentials and API
+# traffic remain behind the public frontend host.
 ---
 apiVersion: v1
 kind: Service
@@ -24,7 +22,7 @@ spec:
   ports:
     - protocol: TCP
       port: 80
-      targetPort: 80
+      targetPort: 8080
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -45,22 +43,26 @@ spec:
         app: healthcare-frontend
         component: frontend
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: healthcare-frontend
           image: docker.io/REPLACE_DOCKERHUB_USER/healthcare-frontend:v1
           imagePullPolicy: Always
           ports:
-            - containerPort: 80
+            - containerPort: 8080
           readinessProbe:
             httpGet:
               path: /
-              port: 80
+              port: 8080
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /
-              port: 80
+              port: 8080
             initialDelaySeconds: 15
             periodSeconds: 20
           resources:
@@ -70,3 +72,14 @@ spec:
             limits:
               cpu: "100m"
               memory: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: nginx-tmp
+              mountPath: /tmp
+      volumes:
+        - name: nginx-tmp
+          emptyDir: {}

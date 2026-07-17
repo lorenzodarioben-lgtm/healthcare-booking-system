@@ -16,6 +16,10 @@ spec:
         app: notification-service
         component: notification
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: notification-service
           image: notification-service:latest
@@ -30,12 +34,6 @@ spec:
                   key: ENV
             - name: RABBITMQ_ENABLED
               value: "true"
-            - name: RABBITMQ_URL
-              value: http://rabbitmq:15672
-            - name: RABBITMQ_QUEUE
-              value: appointment.notifications
-            - name: RABBITMQ_POLL_INTERVAL_MS
-              value: "3000"
             - name: RABBITMQ_USER
               valueFrom:
                 secretKeyRef:
@@ -46,6 +44,10 @@ spec:
                 secretKeyRef:
                   name: rabbitmq-secret
                   key: RABBITMQ_DEFAULT_PASS
+            - name: RABBITMQ_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+            - name: RABBITMQ_EXCHANGE
+              value: healthcare.events
           readinessProbe:
             httpGet:
               path: /health
@@ -69,3 +71,8 @@ spec:
             limits:
               cpu: "200m"
               memory: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -44,14 +44,21 @@ services:
       context: ./notification-service
     environment:
       PORT: 4000
-      ENV: ${ENV:-compose}
+      ENV: ${ENV:-development}
       RABBITMQ_ENABLED: ${RABBITMQ_ENABLED:-true}
-      RABBITMQ_URL: http://rabbitmq:15672
-      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-appointment.notifications}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?Set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}@rabbitmq:5672
+      RABBITMQ_EXCHANGE: healthcare.events
       RABBITMQ_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
     ports:
       - "14000:4000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test:
         [
@@ -72,7 +79,7 @@ services:
       context: ./appointment-service
     environment:
       APP_NAME: ${APP_NAME:-Appointment Service}
-      ENV: ${ENV:-compose}
+      ENV: ${ENV:-development}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:-healthcare}
@@ -80,21 +87,13 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       NOTIFICATION_URL: http://notification-service:4000
       RABBITMQ_ENABLED: ${RABBITMQ_ENABLED:-true}
-      RABBITMQ_URL: http://rabbitmq:15672
-      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-appointment.notifications}
-      RABBITMQ_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?Set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}@rabbitmq:5672
+      RABBITMQ_EXCHANGE: healthcare.events
       REDIS_ENABLED: ${REDIS_ENABLED:-true}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      REDIS_URL: redis://redis:6379
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
       RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-30}
-      SESSION_ENABLED: ${SESSION_ENABLED:-true}
-      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-1800}
-      SESSION_KEY_PREFIX: ${SESSION_KEY_PREFIX:-healthcare:session}
-      DEMO_ADMIN_USER: ${DEMO_ADMIN_USER:?Set DEMO_ADMIN_USER in .env}
-      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?Set DEMO_ADMIN_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     depends_on:
       postgres:
@@ -107,6 +106,23 @@ services:
         condition: service_healthy
     ports:
       - "30007:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
 
   frontend:
     build:
@@ -114,7 +130,24 @@ services:
     depends_on:
       - appointment-service
     ports:
-      - "30080:80"
+      - "30080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
 
 volumes:
   postgres-data:

@@ -44,6 +44,10 @@ spec:
         component: backend
     spec:
       serviceAccountName: appointment-service-sa
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         - name: wait-for-postgres
           image: docker.io/REPLACE_DOCKERHUB_USER/appointment-service:v1
@@ -123,10 +127,6 @@ spec:
               value: http://notification-service:4000
             - name: RABBITMQ_ENABLED
               value: "true"
-            - name: RABBITMQ_URL
-              value: http://rabbitmq:15672
-            - name: RABBITMQ_QUEUE
-              value: appointment.notifications
             - name: RABBITMQ_USER
               valueFrom:
                 secretKeyRef:
@@ -137,45 +137,27 @@ spec:
                 secretKeyRef:
                   name: rabbitmq-secret
                   key: RABBITMQ_DEFAULT_PASS
+            - name: RABBITMQ_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+            - name: RABBITMQ_EXCHANGE
+              value: healthcare.events
             - name: REDIS_ENABLED
               value: "true"
-            - name: REDIS_HOST
-              value: redis
-            - name: REDIS_PORT
-              value: "6379"
+            - name: REDIS_URL
+              value: redis://redis:6379
             - name: RATE_LIMIT_ENABLED
               value: "true"
             - name: RATE_LIMIT_WINDOW_SECONDS
               value: "60"
             - name: RATE_LIMIT_MAX_REQUESTS
               value: "30"
-            - name: AUTH_ENABLED
-              value: "true"
-            - name: AUTH_REQUIRED_FOR_CRUD
-              value: "false"
-            - name: SESSION_ENABLED
-              value: "true"
-            - name: SESSION_TTL_SECONDS
-              value: "1800"
-            - name: SESSION_KEY_PREFIX
-              value: healthcare:session
-            - name: TOKEN_TTL_SECONDS
-              value: "3600"
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: auth-secret
                   key: JWT_SECRET
-            - name: DEMO_ADMIN_USER
-              valueFrom:
-                secretKeyRef:
-                  name: auth-secret
-                  key: DEMO_ADMIN_USER
-            - name: DEMO_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: auth-secret
-                  key: DEMO_ADMIN_PASSWORD
+            - name: JWT_TTL
+              value: "1h"
             - name: DB_USER
               valueFrom:
                 secretKeyRef:
@@ -193,3 +175,8 @@ spec:
             limits:
               cpu: "500m"
               memory: "256Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
