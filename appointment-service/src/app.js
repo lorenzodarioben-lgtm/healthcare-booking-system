@@ -8,7 +8,8 @@ const { createRoutes } = require("./http/routes");
 function createApp({ config, repositories, database = { query: async () => ({}) } }) {
   const app = express();
   app.disable("x-powered-by");
-  app.use(cors());
+  app.set("trust proxy", config.trustProxy);
+  app.use(cors({ origin: config.corsOrigin }));
   app.use(express.json({ limit: "100kb" }));
   app.use((req, res, next) => { const requestId = req.get("x-request-id") || crypto.randomUUID(); req.requestId = requestId; res.set("x-request-id", requestId); next(); });
   const appointmentService = createAppointmentService(repositories);

@@ -1,7 +1,7 @@
 const { createApp } = require("./src/app");
 const { createPostgresRepositories } = require("./src/data/postgres-repositories");
 const { createPool, initialiseDatabase } = require("./src/data/database");
-const { readRuntimeConfig } = require("./src/runtime-config");
+const { readRuntimeConfig } = require("./src/config/env");
 
 function createProductionApp() {
   const config = readRuntimeConfig(process.env);

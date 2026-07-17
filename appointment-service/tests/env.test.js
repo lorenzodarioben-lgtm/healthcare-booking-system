@@ -1,0 +1,24 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { ConfigurationError, readRuntimeConfig } = require("../src/config/env");
+
+test("environment configuration applies safe development defaults", () => {
+  const config = readRuntimeConfig({ NODE_ENV: "development" });
+  assert.equal(config.port, 3000);
+  assert.equal(config.database.host, "localhost");
+  assert.equal(config.corsOrigin, "http://localhost:30080");
+  assert.equal(config.trustProxy, false);
+});
+
+test("environment configuration fails clearly for unsafe production database credentials", () => {
+  assert.throws(
+    () => readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "replace-with-postgres-password" }),
+    (error) => error instanceof ConfigurationError && /DB_PASSWORD/.test(error.message)
+  );
+});
+
+test("environment configuration accepts production credentials and normalises ports", () => {
+  const config = readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", PORT: "3100", DB_PORT: "5433" });
+  assert.equal(config.port, 3100);
+  assert.equal(config.database.port, 5433);
+});
