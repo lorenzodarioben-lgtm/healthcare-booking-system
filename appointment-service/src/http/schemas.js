@@ -29,7 +29,9 @@ const doctorRequestSchema = z.object({
 const doctorResponseSchema = doctorRequestSchema.extend({ id: z.number().int().positive() });
 const statsResponseSchema = z.object({ total: z.number().int().nonnegative(), booked: z.number().int().nonnegative(), completed: z.number().int().nonnegative(), cancelled: z.number().int().nonnegative() });
 const loginRequestSchema = z.object({ email: z.string().trim().email().max(254), password: z.string().min(8).max(256) });
-const loginResponseSchema = z.object({ token: z.string().min(20), tokenType: z.literal("Bearer"), expiresIn: z.string(), user: z.object({ email: z.string().email(), role: z.literal("admin") }) });
+const accountRoleSchema = z.enum(["patient", "doctor", "admin"]);
+const loginResponseSchema = z.object({ token: z.string().min(20), tokenType: z.literal("Bearer"), expiresIn: z.string(), user: z.object({ email: z.string().email(), role: accountRoleSchema }) });
+const registrationRequestSchema = patientRequestSchema.pick({ fullName: true, email: true, phone: true, dateOfBirth: true }).extend({ password: z.string().min(12).max(256) });
 
 function validationMiddleware(schema, location) {
   return (req, res, next) => {
@@ -54,4 +56,4 @@ function sendValidated(res, schema, value, status = 200) {
   return res.status(status).json(result.data);
 }
 
-module.exports = { appointmentRequestSchema, appointmentResponseSchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, sendValidated, statsResponseSchema, validationMiddleware };
+module.exports = { appointmentRequestSchema, appointmentResponseSchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, sendValidated, statsResponseSchema, validationMiddleware };

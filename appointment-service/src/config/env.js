@@ -41,10 +41,8 @@ function readRuntimeConfig(environment) {
   if (env.DB_PASSWORD && /^(healthcare|password|change-me|replace-with)/i.test(env.DB_PASSWORD)) {
     issues.push({ path: ["DB_PASSWORD"], message: "must not use a known weak or placeholder value" });
   }
-  const authEnabled = Boolean(env.JWT_SECRET || env.DEMO_ADMIN_EMAIL || env.DEMO_ADMIN_PASSWORD_HASH);
-  if (authEnabled && (!env.JWT_SECRET || env.JWT_SECRET.length < 32 || !env.DEMO_ADMIN_EMAIL || !env.DEMO_ADMIN_PASSWORD_HASH)) {
-    issues.push({ path: ["authentication"], message: "JWT_SECRET (32+ chars), DEMO_ADMIN_EMAIL and DEMO_ADMIN_PASSWORD_HASH must be configured together" });
-  }
+  const authEnabled = Boolean(env.JWT_SECRET);
+  if (authEnabled && env.JWT_SECRET.length < 32) issues.push({ path: ["JWT_SECRET"], message: "must be at least 32 characters" });
   if (mode === "production" && !authEnabled) issues.push({ path: ["authentication"], message: "production requires configured authentication credentials" });
   if (issues.length) throw new ConfigurationError(issues);
   return {

@@ -18,7 +18,7 @@ test("environment configuration fails clearly for unsafe production database cre
 });
 
 test("environment configuration accepts production credentials and normalises ports", () => {
-  const config = readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", JWT_SECRET: "a-long-enough-jwt-secret-for-a-production-environment", DEMO_ADMIN_EMAIL: "admin@example.test", DEMO_ADMIN_PASSWORD_HASH: "$2a$10$C/4Z5v6MCEYXJdym6ztkZOYLAgBq5X0e/Hby1jFS7UbpA8xCUf3W2", PORT: "3100", DB_PORT: "5433" });
+  const config = readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", JWT_SECRET: "a-long-enough-jwt-secret-for-a-production-environment", PORT: "3100", DB_PORT: "5433" });
   assert.equal(config.port, 3100);
   assert.equal(config.database.port, 5433);
 });

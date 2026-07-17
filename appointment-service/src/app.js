@@ -17,7 +17,7 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   app.use((req, res, next) => { const requestId = req.get("x-request-id") || crypto.randomUUID(); req.requestId = requestId; res.set("x-request-id", requestId); next(); });
   const appointmentService = createAppointmentService(repositories);
   const directoryService = createDirectoryService(repositories);
-  const authService = createAuthService(config.auth);
+  const authService = createAuthService(config.auth, repositories);
   app.use(createRoutes({ appointmentService, directoryService, authService, config, database }));
   app.use((req, res, next) => next(Object.assign(new Error("Route not found"), { statusCode: 404, code: "NOT_FOUND" })));
   app.use(errorHandler);

@@ -34,6 +34,10 @@ function doctorFromRow(row) {
   };
 }
 
+function userFromRow(row) {
+  return { id: row.id, email: row.email, passwordHash: row.password_hash ?? row.passwordHash, role: row.role, patientId: row.patient_id ?? row.patientId ?? null };
+}
+
 function createPostgresRepositories(pool) {
   return {
     appointments: {
@@ -83,6 +87,10 @@ function createPostgresRepositories(pool) {
       async list() { const result = await pool.query("SELECT * FROM doctors ORDER BY full_name ASC"); return result.rows.map(doctorFromRow); },
       async findById(id) { const result = await pool.query("SELECT * FROM doctors WHERE id = $1", [id]); return result.rows[0] ? doctorFromRow(result.rows[0]) : null; },
       async create(values) { const result = await pool.query("INSERT INTO doctors (full_name, specialty, location, available_days, notes) VALUES ($1,$2,$3,$4,$5) RETURNING *", [values.fullName, values.specialty, values.location, values.availableDays.join(","), values.notes]); return doctorFromRow(result.rows[0]); }
+    },
+    users: {
+      async findByEmail(email) { const result = await pool.query("SELECT * FROM users WHERE email = $1", [email]); return result.rows[0] ? userFromRow(result.rows[0]) : null; },
+      async create(values) { const result = await pool.query("INSERT INTO users (email, password_hash, role, patient_id) VALUES ($1, $2, $3, $4) RETURNING *", [values.email, values.passwordHash, values.role, values.patientId || null]); return userFromRow(result.rows[0]); }
     }
   };
 }
