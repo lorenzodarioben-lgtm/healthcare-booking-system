@@ -4,9 +4,11 @@ const express = require("express");
 const { createAppointmentService } = require("./application/appointment-service");
 const { createDirectoryService } = require("./application/directory-service");
 const { createRoutes } = require("./http/routes");
+const { errorHandler } = require("./http/errors");
 
 function createApp({ config, repositories, database = { query: async () => ({}) } }) {
   const app = express();
+  app.locals.environment = config.environment;
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy);
   app.use(cors({ origin: config.corsOrigin }));
@@ -15,8 +17,8 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   const appointmentService = createAppointmentService(repositories);
   const directoryService = createDirectoryService(repositories);
   app.use(createRoutes({ appointmentService, directoryService, config, database }));
-  app.use((req, res) => res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found", requestId: req.requestId } }));
-  app.use((error, req, res, next) => { res.status(error.statusCode || 500).json({ error: { code: error.code || "INTERNAL_ERROR", message: error.statusCode ? error.message : "An unexpected error occurred", fields: error.fields, requestId: req.requestId } }); });
+  app.use((req, res, next) => next(Object.assign(new Error("Route not found"), { statusCode: 404, code: "NOT_FOUND" })));
+  app.use(errorHandler);
   return app;
 }
 

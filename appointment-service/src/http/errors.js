@@ -1,0 +1,34 @@
+class AppError extends Error {
+  constructor({ code, message, status = 500, fields, expose = status < 500, cause }) {
+    super(message, { cause });
+    this.name = "AppError";
+    this.code = code;
+    this.status = status;
+    this.fields = fields;
+    this.expose = expose;
+  }
+}
+
+function notFound(resource) {
+  return new AppError({ code: "NOT_FOUND", message: `${resource} was not found`, status: 404 });
+}
+
+function mapError(error) {
+  if (error instanceof AppError) return error;
+  if (error.type === "entity.parse.failed") return new AppError({ code: "BAD_JSON", message: "Request body must be valid JSON", status: 400 });
+  if (error.code === "23505") return new AppError({ code: "CONFLICT", message: "A record with that value already exists", status: 409 });
+  if (error.code === "23503") return new AppError({ code: "REFERENCE_CONSTRAINT", message: "The referenced resource does not exist", status: 409 });
+  if (error.statusCode && error.code) return new AppError({ code: error.code, message: error.message, status: error.statusCode, fields: error.fields, expose: error.statusCode < 500 });
+  return new AppError({ code: "INTERNAL_ERROR", message: "An unexpected error occurred", status: 500, cause: error });
+}
+
+function errorHandler(error, req, res, next) {
+  const mapped = mapError(error);
+  const isProduction = req.app.locals.environment === "production";
+  const contract = { error: { code: mapped.code, message: mapped.expose ? mapped.message : "An unexpected error occurred", requestId: req.requestId } };
+  if (mapped.fields) contract.error.fields = mapped.fields;
+  if (!isProduction && !mapped.expose) contract.error.detail = error.message;
+  return res.status(mapped.status).json(contract);
+}
+
+module.exports = { AppError, errorHandler, notFound };

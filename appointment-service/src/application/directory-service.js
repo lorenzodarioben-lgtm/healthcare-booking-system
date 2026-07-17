@@ -1,10 +1,11 @@
 const { doctorValues, patientValues, positiveId } = require("../domain/validation");
+const { notFound } = require("../http/errors");
 
 function createDirectoryService({ patients, doctors }) {
   async function get(repository, resource, id) {
     const value = await repository.findById(positiveId(id));
     if (value) return value;
-    const error = new Error(`${resource} was not found`); error.statusCode = 404; error.code = "NOT_FOUND"; throw error;
+    throw notFound(resource);
   }
   return {
     patients: { list: () => patients.list(), get: (id) => get(patients, "Patient", id), create: (payload) => patients.create(patientValues(payload)) },

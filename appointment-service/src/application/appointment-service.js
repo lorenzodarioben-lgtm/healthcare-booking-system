@@ -1,11 +1,5 @@
 const { appointmentValues, positiveId } = require("../domain/validation");
-
-function notFound(resource) {
-  const error = new Error(`${resource} was not found`);
-  error.statusCode = 404;
-  error.code = "NOT_FOUND";
-  return error;
-}
+const { notFound } = require("../http/errors");
 
 function createAppointmentService({ appointments }) {
   return {
