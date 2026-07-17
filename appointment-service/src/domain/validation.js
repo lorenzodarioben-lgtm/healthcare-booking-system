@@ -24,7 +24,7 @@ function appointmentValues(payload = {}) {
   if (!APPOINTMENT_STATUSES.includes(status)) fields.status = `status must be one of ${APPOINTMENT_STATUSES.join(", ")}`;
   if (date && Number.isNaN(Date.parse(date))) fields.date = "date must be an ISO-compatible date and time";
   if (Object.keys(fields).length) throw validationError("Appointment request is invalid", fields);
-  return { patientName, specialist, date, status, notes };
+  return { patientName, specialist, date, status, notes, patientId: payload.patientId ? Number(payload.patientId) : null, doctorId: payload.doctorId ? Number(payload.doctorId) : null, startAt: payload.startAt || null, endAt: payload.endAt || null };
 }
 
 function patientValues(payload = {}) {

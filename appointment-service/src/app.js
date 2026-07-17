@@ -15,7 +15,7 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   app.use(cors({ origin: config.corsOrigin }));
   app.use(express.json({ limit: "100kb" }));
   app.use((req, res, next) => { const requestId = req.get("x-request-id") || crypto.randomUUID(); req.requestId = requestId; res.set("x-request-id", requestId); next(); });
-  const appointmentService = createAppointmentService(repositories);
+  const appointmentService = createAppointmentService({ ...repositories, availability: repositories.availability || { listForDoctor: async () => [], replaceForDoctor: async () => [] } });
   const directoryService = createDirectoryService(repositories);
   const authService = createAuthService(config.auth, repositories);
   app.use(createRoutes({ appointmentService, directoryService, authService, config, database }));

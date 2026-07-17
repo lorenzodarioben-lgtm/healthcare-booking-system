@@ -4,6 +4,10 @@ function appointmentFromRow(row) {
     patientName: row.patient_name ?? row.patientName,
     specialist: row.specialist,
     date: row.date,
+    patientId: row.patient_id ?? row.patientId ?? null,
+    doctorId: row.doctor_id ?? row.doctorId ?? null,
+    startAt: row.start_at ?? row.startAt ?? null,
+    endAt: row.end_at ?? row.endAt ?? null,
     status: row.status,
     notes: row.notes
   };
@@ -51,17 +55,17 @@ function createPostgresRepositories(pool) {
       },
       async create(values) {
         const result = await pool.query(
-          `INSERT INTO appointments (patient_name, specialist, date, status, notes)
-           VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-          [values.patientName, values.specialist, values.date, values.status, values.notes]
+          `INSERT INTO appointments (patient_name, specialist, date, status, notes, patient_id, doctor_id, start_at, end_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+          [values.patientName, values.specialist, values.date, values.status, values.notes, values.patientId || null, values.doctorId || null, values.startAt || null, values.endAt || null]
         );
         return appointmentFromRow(result.rows[0]);
       },
       async update(id, values) {
         const result = await pool.query(
-          `UPDATE appointments SET patient_name = $1, specialist = $2, date = $3, status = $4, notes = $5
-           WHERE id = $6 RETURNING *`,
-          [values.patientName, values.specialist, values.date, values.status, values.notes, id]
+          `UPDATE appointments SET patient_name = $1, specialist = $2, date = $3, status = $4, notes = $5, patient_id = $6, doctor_id = $7, start_at = $8, end_at = $9,
+           cancelled_at = CASE WHEN $4 = 'Cancelled' THEN NOW() ELSE NULL END WHERE id = $10 RETURNING *`,
+          [values.patientName, values.specialist, values.date, values.status, values.notes, values.patientId || null, values.doctorId || null, values.startAt || null, values.endAt || null, id]
         );
         return result.rows[0] ? appointmentFromRow(result.rows[0]) : null;
       },
@@ -76,6 +80,11 @@ function createPostgresRepositories(pool) {
           COUNT(*) FILTER (WHERE status = 'Cancelled')::int AS cancelled
           FROM appointments`);
         return result.rows[0];
+      },
+      async hasConflict(doctorId, startAt, endAt, excludeId = null) {
+        const result = await pool.query(`SELECT 1 FROM appointments WHERE doctor_id = $1 AND status <> 'Cancelled'
+          AND start_at < $3 AND end_at > $2 AND ($4::int IS NULL OR id <> $4) LIMIT 1`, [doctorId, startAt, endAt, excludeId]);
+        return result.rowCount > 0;
       }
     },
     patients: {
@@ -87,6 +96,10 @@ function createPostgresRepositories(pool) {
       async list() { const result = await pool.query("SELECT * FROM doctors ORDER BY full_name ASC"); return result.rows.map(doctorFromRow); },
       async findById(id) { const result = await pool.query("SELECT * FROM doctors WHERE id = $1", [id]); return result.rows[0] ? doctorFromRow(result.rows[0]) : null; },
       async create(values) { const result = await pool.query("INSERT INTO doctors (full_name, specialty, location, available_days, notes) VALUES ($1,$2,$3,$4,$5) RETURNING *", [values.fullName, values.specialty, values.location, values.availableDays.join(","), values.notes]); return doctorFromRow(result.rows[0]); }
+    },
+    availability: {
+      async listForDoctor(doctorId) { const result = await pool.query("SELECT day_of_week AS \"dayOfWeek\", start_time::text AS \"startTime\", end_time::text AS \"endTime\" FROM doctor_availability WHERE doctor_id = $1 ORDER BY day_of_week, start_time", [doctorId]); return result.rows; },
+      async replaceForDoctor(doctorId, slots) { const client = await pool.connect(); try { await client.query("BEGIN"); await client.query("DELETE FROM doctor_availability WHERE doctor_id = $1", [doctorId]); for (const slot of slots) await client.query("INSERT INTO doctor_availability (doctor_id, day_of_week, start_time, end_time) VALUES ($1,$2,$3,$4)", [doctorId, slot.dayOfWeek, slot.startTime, slot.endTime]); await client.query("COMMIT"); } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); } return slots; }
     },
     users: {
       async findByEmail(email) { const result = await pool.query("SELECT * FROM users WHERE email = $1", [email]); return result.rows[0] ? userFromRow(result.rows[0]) : null; },
