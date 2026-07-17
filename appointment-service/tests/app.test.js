@@ -1,0 +1,25 @@
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const { createApp } = require("../src/app");
+
+function createMemoryRepositories() {
+  const appointments = [{ id: 1, patientName: "Amelia Shaw", specialist: "Cardiology", date: "2026-08-12T09:00:00.000Z", status: "Booked", notes: "" }];
+  const patients = [{ id: 1, fullName: "Amelia Shaw", email: "amelia@example.test", phone: "", dateOfBirth: "", notes: "" }];
+  const doctors = [{ id: 1, fullName: "Dr Ruth Wong", specialty: "Cardiology", location: "Harbour Clinic", availableDays: ["Monday", "Wednesday"], notes: "" }];
+  const makeRepository = (rows) => ({ list: async () => rows, findById: async (id) => rows.find((item) => item.id === Number(id)) || null, create: async (values) => { const item = { id: rows.length + 1, ...values }; rows.push(item); return item; } });
+  return {
+    appointments: { ...makeRepository(appointments), update: async (id, values) => { const item = appointments.find((entry) => entry.id === Number(id)); if (!item) return null; Object.assign(item, values); return item; }, remove: async (id) => { const index = appointments.findIndex((item) => item.id === Number(id)); if (index < 0) return false; appointments.splice(index, 1); return true; }, summary: async () => ({ total: appointments.length, booked: appointments.filter((item) => item.status === "Booked").length, completed: 0, cancelled: 0 }) },
+    patients: makeRepository(patients),
+    doctors: makeRepository(doctors)
+  };
+}
+
+let server; let baseUrl;
+before(async () => { const app = createApp({ config: { appName: "Test API", environment: "test" }, repositories: createMemoryRepositories(), database: { query: async () => ({}) } }); await new Promise((resolve) => { server = app.listen(0, "127.0.0.1", () => { baseUrl = `http://127.0.0.1:${server.address().port}`; resolve(); }); }); });
+after(async () => new Promise((resolve) => server.close(resolve)));
+async function request(path, options = {}) { const response = await fetch(`${baseUrl}${path}`, { ...options, headers: { "content-type": "application/json", ...(options.headers || {}) } }); return { response, body: response.status === 204 ? null : await response.json() }; }
+
+test("composed application exposes health and readiness boundaries", async () => { const health = await request("/health"); assert.equal(health.response.status, 200); assert.equal(health.body.appName, "Test API"); const ready = await request("/ready"); assert.equal(ready.body.status, "ready"); });
+test("appointment controller delegates validated workflow to the service", async () => { const created = await request("/appointments", { method: "POST", body: JSON.stringify({ patientName: "Kai Mendoza", specialist: "Cardiology", date: "2026-08-13T09:00:00.000Z" }) }); assert.equal(created.response.status, 201); assert.equal(created.body.status, "Booked"); const list = await request("/appointments"); assert.equal(list.body.length, 2); });
+test("invalid payloads and unknown resources use stable API errors", async () => { const invalid = await request("/appointments", { method: "POST", body: "{}" }); assert.equal(invalid.response.status, 400); assert.equal(invalid.body.error.code, "VALIDATION_ERROR"); const missing = await request("/appointments/99"); assert.equal(missing.response.status, 404); assert.equal(missing.body.error.code, "NOT_FOUND"); });
+test("directory resources and specialist projection retain API capabilities", async () => { const doctors = await request("/doctors"); assert.equal(doctors.body[0].fullName, "Dr Ruth Wong"); const specialists = await request("/specialists"); assert.equal(specialists.body[0].specialty, "Cardiology"); });
