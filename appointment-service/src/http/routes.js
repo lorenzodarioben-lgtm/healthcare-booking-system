@@ -1,13 +1,17 @@
 const express = require("express");
-const { appointmentRequestSchema, appointmentResponseSchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, patientRequestSchema, patientResponseSchema, sendValidated, statsResponseSchema, validationMiddleware } = require("./schemas");
+const { appointmentRequestSchema, appointmentResponseSchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, sendValidated, statsResponseSchema, validationMiddleware } = require("./schemas");
+const { requireAuthentication } = require("../application/auth-service");
 
 function asyncRoute(handler) { return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next); }
 
-function createRoutes({ appointmentService, directoryService, config, database }) {
+function createRoutes({ appointmentService, directoryService, authService, config, database }) {
   const router = express.Router();
   router.get("/live", (req, res) => res.json({ status: "alive", uptimeSeconds: process.uptime() }));
   router.get("/ready", asyncRoute(async (req, res) => { await database.query("SELECT 1"); res.json({ status: "ready", database: "connected" }); }));
   router.get("/health", asyncRoute(async (req, res) => { await database.query("SELECT 1"); res.json({ status: "OK", appName: config.appName, environment: config.environment, database: "connected" }); }));
+  router.get("/auth/status", (req, res) => res.json(authService.status()));
+  router.post("/auth/login", validationMiddleware(loginRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.login(req.validated.body))));
+  router.get("/auth/verify", requireAuthentication(authService), (req, res) => res.json({ valid: true, subject: req.auth.sub, role: req.auth.role }));
   router.get("/appointments", asyncRoute(async (req, res) => sendValidated(res, appointmentResponseSchema.array(), await appointmentService.list())));
   router.get("/appointments/:id", validationMiddleware(idParamsSchema, "params"), asyncRoute(async (req, res) => sendValidated(res, appointmentResponseSchema, await appointmentService.get(req.validated.params.id))));
   router.post("/appointments", validationMiddleware(appointmentRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, appointmentResponseSchema, await appointmentService.create(req.validated.body), 201)));

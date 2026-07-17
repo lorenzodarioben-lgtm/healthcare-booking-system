@@ -3,6 +3,7 @@ const cors = require("cors");
 const express = require("express");
 const { createAppointmentService } = require("./application/appointment-service");
 const { createDirectoryService } = require("./application/directory-service");
+const { createAuthService } = require("./application/auth-service");
 const { createRoutes } = require("./http/routes");
 const { errorHandler } = require("./http/errors");
 
@@ -16,7 +17,8 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   app.use((req, res, next) => { const requestId = req.get("x-request-id") || crypto.randomUUID(); req.requestId = requestId; res.set("x-request-id", requestId); next(); });
   const appointmentService = createAppointmentService(repositories);
   const directoryService = createDirectoryService(repositories);
-  app.use(createRoutes({ appointmentService, directoryService, config, database }));
+  const authService = createAuthService(config.auth);
+  app.use(createRoutes({ appointmentService, directoryService, authService, config, database }));
   app.use((req, res, next) => next(Object.assign(new Error("Route not found"), { statusCode: 404, code: "NOT_FOUND" })));
   app.use(errorHandler);
   return app;
