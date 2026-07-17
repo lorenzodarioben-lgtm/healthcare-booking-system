@@ -1,5 +1,6 @@
 const { appointmentValues, positiveId } = require("../domain/validation");
 const { notFound } = require("../http/errors");
+const { pageResult } = require("./listing");
 
 function createAppointmentService({ appointments, doctors, patients, availability }) {
   async function schedulingValues(payload, actor) {
@@ -24,7 +25,7 @@ function createAppointmentService({ appointments, doctors, patients, availabilit
     return { ...values, patientName: patient.fullName, specialist: doctor.specialty, date: start.toISOString(), startAt: start.toISOString(), endAt: end.toISOString() };
   }
   return {
-    list: () => appointments.list(),
+    async list(query = {}) { const result = await appointments.list(query); return Array.isArray(result) ? pageResult(result, query, { searchFields: ["patientName", "specialist", "notes"], sortFields: { scheduledAtAsc: "date", scheduledAtDesc: "date" }, defaultSort: "date" }) : result; },
     async get(id) { const found = await appointments.findById(positiveId(id)); if (!found) throw notFound("Appointment"); return found; },
     async create(payload, actor) { return appointments.create(await schedulingValues.call(this, payload, actor)); },
     async update(id, payload, actor) { const updated = await appointments.update(positiveId(id), await schedulingValues.call(this, { ...payload, id }, actor)); if (!updated) throw notFound("Appointment"); return updated; },

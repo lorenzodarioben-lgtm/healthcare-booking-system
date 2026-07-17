@@ -1,5 +1,6 @@
 const { doctorValues, patientValues, positiveId } = require("../domain/validation");
 const { notFound } = require("../http/errors");
+const { pageResult } = require("./listing");
 
 function createDirectoryService({ patients, doctors }) {
   async function get(repository, resource, id) {
@@ -9,7 +10,7 @@ function createDirectoryService({ patients, doctors }) {
   }
   return {
     patients: { list: () => patients.list(), get: (id) => get(patients, "Patient", id), create: (payload) => patients.create(patientValues(payload)) },
-    doctors: { list: () => doctors.list(), get: (id) => get(doctors, "Doctor", id), create: (payload) => doctors.create(doctorValues(payload)) }
+    doctors: { async list(query = {}) { const result = await doctors.list(query); return Array.isArray(result) ? pageResult(result, query, { searchFields: ["fullName", "specialty", "location"], sortFields: { nameAsc: "fullName", nameDesc: "fullName" }, defaultSort: "fullName" }) : result; }, get: (id) => get(doctors, "Doctor", id), create: (payload) => doctors.create(doctorValues(payload)) }
   };
 }
 
