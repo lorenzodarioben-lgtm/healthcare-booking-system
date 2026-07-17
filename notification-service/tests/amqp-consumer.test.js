@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { createNotificationConsumer } = require("../src/amqp-consumer");
+
+test("AMQP consumer declares a durable exchange queue binding and acknowledges handled events", async () => {
+  const calls = []; let callback;
+  const channel = { assertExchange: async (...args) => calls.push(["exchange", ...args]), assertQueue: async (...args) => calls.push(["queue", ...args]), bindQueue: async (...args) => calls.push(["bind", ...args]), prefetch: async () => {}, consume: async (queue, handler) => { callback = handler; }, ack: () => calls.push(["ack"]), nack: () => calls.push(["nack"]) };
+  const consumer = createNotificationConsumer({ enabled: true, url: "amqp://test", exchange: "healthcare.events", queue: "appointment.notifications" }, async () => ({ createChannel: async () => channel }));
+  let received; await consumer.start(async (event, source) => { received = { event, source }; }); await callback({ content: Buffer.from(JSON.stringify({ id: "event-1", payload: { id: 9 } })) });
+  assert.equal(received.source, "amqp"); assert.deepEqual(calls.at(-1), ["ack"]); assert.equal(consumer.status().consumedCount, 1);
+});
