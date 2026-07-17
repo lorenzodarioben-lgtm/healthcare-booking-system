@@ -1,0 +1,55 @@
+const { z } = require("zod");
+
+const idParamsSchema = z.object({ id: z.coerce.number().int().positive() });
+const appointmentStatusSchema = z.enum(["Booked", "Completed", "Cancelled"]);
+const dateTimeSchema = z.union([z.string().datetime({ offset: true }), z.date()]).transform((value) => new Date(value).toISOString());
+const appointmentRequestSchema = z.object({
+  patientName: z.string().trim().min(2).max(120),
+  specialist: z.string().trim().min(2).max(120),
+  date: dateTimeSchema,
+  status: appointmentStatusSchema.default("Booked"),
+  notes: z.string().trim().max(2000).default("")
+});
+const appointmentResponseSchema = appointmentRequestSchema.extend({ id: z.number().int().positive() });
+const patientRequestSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  phone: z.string().trim().max(40).default(""),
+  dateOfBirth: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).default(""),
+  notes: z.string().trim().max(2000).default("")
+});
+const patientResponseSchema = patientRequestSchema.extend({ id: z.number().int().positive() });
+const doctorRequestSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  specialty: z.string().trim().min(2).max(120),
+  location: z.string().trim().min(2).max(160),
+  availableDays: z.array(z.enum(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])).max(7).default([]),
+  notes: z.string().trim().max(2000).default("")
+});
+const doctorResponseSchema = doctorRequestSchema.extend({ id: z.number().int().positive() });
+const statsResponseSchema = z.object({ total: z.number().int().nonnegative(), booked: z.number().int().nonnegative(), completed: z.number().int().nonnegative(), cancelled: z.number().int().nonnegative() });
+
+function validationMiddleware(schema, location) {
+  return (req, res, next) => {
+    const result = schema.safeParse(req[location]);
+    if (result.success) { req.validated = { ...(req.validated || {}), [location]: result.data }; return next(); }
+    const error = new Error("Request validation failed");
+    error.statusCode = 400;
+    error.code = "VALIDATION_ERROR";
+    error.fields = Object.fromEntries(result.error.issues.map((issue) => [issue.path.join(".") || location, issue.message]));
+    return next(error);
+  };
+}
+
+function sendValidated(res, schema, value, status = 200) {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    const error = new Error("Response did not match the public API contract");
+    error.code = "RESPONSE_CONTRACT_ERROR";
+    error.statusCode = 500;
+    throw error;
+  }
+  return res.status(status).json(result.data);
+}
+
+module.exports = { appointmentRequestSchema, appointmentResponseSchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, patientRequestSchema, patientResponseSchema, sendValidated, statsResponseSchema, validationMiddleware };
