@@ -23,3 +23,9 @@ test("scheduling service rejects unavailable and overlapping appointments", asyn
   await assert.rejects(() => serviceFor({ slots: [] }).create(input), { code: "DOCTOR_UNAVAILABLE" });
   await assert.rejects(() => serviceFor({ conflicting: true }).create(input), { code: "APPOINTMENT_CONFLICT" });
 });
+
+test("scheduling service hides appointments outside a patient role boundary", async () => {
+  const service = createAppointmentService({ appointments: { list: async () => [{ id: 1, patientId: 3, patientName: "Avery", date: "2030-01-01" }, { id: 2, patientId: 4, patientName: "Noah", date: "2030-01-02" }] }, doctors: {}, patients: {}, availability: {} });
+  const result = await service.list({ page: 1, pageSize: 20, sort: "scheduledAtAsc" }, { role: "patient", patientId: 3 });
+  assert.deepEqual(result.items.map((appointment) => appointment.id), [1]);
+});

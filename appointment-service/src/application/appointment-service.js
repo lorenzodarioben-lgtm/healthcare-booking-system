@@ -3,6 +3,10 @@ const { notFound } = require("../http/errors");
 const { pageResult } = require("./listing");
 
 function createAppointmentService({ appointments, doctors, patients, availability, publisher = { publish: async () => ({ published: false }) } }) {
+  function assertAppointmentAccess(appointment, actor) {
+    if (actor?.role === "patient" && Number(appointment.patientId) !== Number(actor.patientId)) throw notFound("Appointment");
+    return appointment;
+  }
   async function schedulingValues(payload, actor) {
     const values = appointmentValues(payload);
     if (!values.doctorId && !values.startAt && !values.endAt) return values;
@@ -25,11 +29,11 @@ function createAppointmentService({ appointments, doctors, patients, availabilit
     return { ...values, patientName: patient.fullName, specialist: doctor.specialty, date: start.toISOString(), startAt: start.toISOString(), endAt: end.toISOString() };
   }
   return {
-    async list(query = {}) { const result = await appointments.list(query); return Array.isArray(result) ? pageResult(result, query, { searchFields: ["patientName", "specialist", "notes"], sortFields: { scheduledAtAsc: "date", scheduledAtDesc: "date" }, defaultSort: "date" }) : result; },
-    async get(id) { const found = await appointments.findById(positiveId(id)); if (!found) throw notFound("Appointment"); return found; },
+    async list(query = {}, actor) { const result = await appointments.list(query); const rows = Array.isArray(result) ? result : result.items; const visible = actor?.role === "patient" ? rows.filter((appointment) => Number(appointment.patientId) === Number(actor.patientId)) : rows; return pageResult(visible, query, { searchFields: ["patientName", "specialist", "notes"], sortFields: { scheduledAtAsc: "date", scheduledAtDesc: "date" }, defaultSort: "date" }); },
+    async get(id, actor) { const found = await appointments.findById(positiveId(id)); if (!found) throw notFound("Appointment"); return assertAppointmentAccess(found, actor); },
     async create(payload, actor) { const created = await appointments.create(await schedulingValues.call(this, payload, actor)); await publisher.publish("appointment.created", created); return created; },
-    async update(id, payload, actor) { const updated = await appointments.update(positiveId(id), await schedulingValues.call(this, { ...payload, id }, actor)); if (!updated) throw notFound("Appointment"); return updated; },
-    async remove(id) { if (!(await appointments.remove(positiveId(id)))) throw notFound("Appointment"); },
+    async update(id, payload, actor) { const current = await this.get(id, actor); const updated = await appointments.update(positiveId(id), await schedulingValues.call(this, { ...current, ...payload, id }, actor)); if (!updated) throw notFound("Appointment"); return updated; },
+    async remove(id, actor) { await this.get(id, actor); if (!(await appointments.remove(positiveId(id)))) throw notFound("Appointment"); },
     summary: () => appointments.summary(),
     availability: { listForDoctor: (doctorId) => availability.listForDoctor(doctorId), replaceForDoctor: (doctorId, slots) => availability.replaceForDoctor(doctorId, slots) }
   };
