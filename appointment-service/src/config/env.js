@@ -35,7 +35,8 @@ const rawEnvironmentSchema = z.object({
   RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).max(3600).optional().default(60),
   RABBITMQ_ENABLED: boolean(false),
   RABBITMQ_URL: z.string().url().optional().default("amqp://rabbitmq:5672"),
-  RABBITMQ_EXCHANGE: z.string().trim().min(3).optional().default("healthcare.events")
+  RABBITMQ_EXCHANGE: z.string().trim().min(3).optional().default("healthcare.events"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug"]).optional().default("info")
 });
 
 function readRuntimeConfig(environment) {
@@ -63,6 +64,7 @@ function readRuntimeConfig(environment) {
     redis: { enabled: env.REDIS_ENABLED, url: env.REDIS_URL, sessionTtlSeconds: env.REDIS_SESSION_TTL_SECONDS },
     rateLimit: { enabled: env.RATE_LIMIT_ENABLED, maxRequests: env.RATE_LIMIT_MAX_REQUESTS, windowSeconds: env.RATE_LIMIT_WINDOW_SECONDS },
     rabbitmq: { enabled: env.RABBITMQ_ENABLED, url: env.RABBITMQ_URL, exchange: env.RABBITMQ_EXCHANGE },
+    logging: { enabled: true, level: env.LOG_LEVEL },
     auth: authEnabled ? { enabled: true, jwtSecret: env.JWT_SECRET, jwtTtl: env.JWT_TTL, demoAdminEmail: env.DEMO_ADMIN_EMAIL, demoAdminPasswordHash: env.DEMO_ADMIN_PASSWORD_HASH } : { enabled: false },
     database: { host: env.DB_HOST, port: env.DB_PORT, database: env.DB_NAME, user: env.DB_USER, password: env.DB_PASSWORD || "healthcare-development-only" }
   };
