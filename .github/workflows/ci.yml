@@ -33,19 +33,21 @@ jobs:
         run: |
           npm run lint
           npm run format:check
-          npm run verify:repository
 
       - name: Install appointment-service dependencies
         working-directory: appointment-service
         run: npm ci
 
-      - name: Run appointment API unit, integration, and journey tests
-        working-directory: appointment-service
-        run: npm test
-
       - name: Install notification-service dependencies
         working-directory: notification-service
         run: npm ci
+
+      - name: Verify repository runtime configuration
+        run: npm run verify:repository
+
+      - name: Run appointment API unit, integration, and journey tests
+        working-directory: appointment-service
+        run: npm test
 
       - name: Run notification-service tests
         working-directory: notification-service
@@ -65,9 +67,14 @@ jobs:
         run: docker compose --env-file .env.example config --quiet
 
       - name: Validate Kubernetes schemas offline
-        uses: yannh/kubeconform@v0.6.7
-        with:
-          args: "-summary -output text -ignore-missing-schemas k8s/*.yaml cloud-deployment/gke/*.yaml"
+        env:
+          KUBECONFORM_VERSION: v0.6.7
+        run: |
+          mkdir -p "$RUNNER_TEMP/kubeconform"
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/kubeconform" kubeconform
+          "$RUNNER_TEMP/kubeconform/kubeconform" -summary -output text -ignore-missing-schemas \
+            k8s/*.yaml cloud-deployment/gke/*.yaml
 
   container-build-and-scan:
     name: Container build and critical scan
@@ -86,7 +93,7 @@ jobs:
         run: docker build --tag healthcare-frontend-ci:local ./frontend
 
       - name: Scan appointment-service image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: healthcare-appointment-ci:local
           format: table
@@ -95,7 +102,7 @@ jobs:
           severity: CRITICAL
 
       - name: Scan notification-service image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: healthcare-notification-ci:local
           format: table
@@ -104,7 +111,7 @@ jobs:
           severity: CRITICAL
 
       - name: Scan frontend image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: healthcare-frontend-ci:local
           format: table

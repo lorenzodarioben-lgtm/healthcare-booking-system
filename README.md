@@ -33,14 +33,14 @@ See [Architecture](docs/architecture.md) for module and data-flow detail.
 3. Create the database schema and seed non-sensitive sample directory data:
 
    ```powershell
-   docker compose exec appointment-service npm run migrate
-   docker compose exec appointment-service npm run seed
+   docker compose exec appointment-service node src/cli/migrate.js
+   docker compose exec appointment-service node src/cli/seed.js
    ```
 
 4. Create a local administrator account (this is intentionally not a demo credential):
 
    ```powershell
-   docker compose exec -e ADMIN_EMAIL=admin@example.test -e ADMIN_PASSWORD='use-a-long-unique-local-password' appointment-service npm run bootstrap:admin
+   docker compose exec -e ADMIN_EMAIL=admin@example.test -e ADMIN_PASSWORD='use-a-long-unique-local-password' appointment-service node src/cli/create-admin.js
    ```
 
 5. Open the patient experience at `http://localhost:30080` or the dedicated administrator workspace at `http://localhost:30080/admin.html`.

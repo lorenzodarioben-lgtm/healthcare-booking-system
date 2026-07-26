@@ -12,7 +12,7 @@ The local API base URL is `http://localhost:30007`. Frontend deployments outside
 }
 ```
 
-Production requires `JWT_SECRET`; requests then use `Authorization: Bearer <token>`. Patient tokens are scoped to the patient record created at registration. Administrator tokens are created out of band with `npm run bootstrap:admin`.
+Production requires `JWT_SECRET`; requests then use `Authorization: Bearer <token>`. Patient tokens are scoped to the patient record created at registration. Administrator tokens are created out of band with `node src/cli/create-admin.js`.
 
 ## Identity
 
