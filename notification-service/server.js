@@ -10,6 +10,9 @@ const consumer = createNotificationConsumer({ enabled: String(process.env.RABBIT
 
 function recordNotification(event, source = "http") {
   const result = deliveries.process(event.payload ? event : { id: `http-${Date.now()}`, payload: event }, source, 1);
+  // Identifiers only: the log line must stay correlatable without carrying event
+  // content or patient detail.
+  if (source === "amqp") console.log(JSON.stringify({ event: "notification_delivery", correlationId: result.delivery.correlationId, eventId: result.delivery.eventId, appointmentId: result.delivery.appointmentId, duplicate: result.duplicate, attempt: result.delivery.attempt }));
   return result.delivery;
 }
 

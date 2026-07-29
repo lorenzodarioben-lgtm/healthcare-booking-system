@@ -12,6 +12,8 @@ The local API base URL is `http://localhost:30007`. Frontend deployments outside
 }
 ```
 
+Every response carries an `X-Request-Id`, and the same value appears as `error.requestId` in error bodies. Supply your own with the `X-Request-Id` request header to correlate a call across the API, the notification outbox, and the worker: it is accepted when it is 8–128 characters of `A–Z a–z 0–9 _ -`, and otherwise replaced with a generated id.
+
 Production requires `JWT_SECRET`; requests then use `Authorization: Bearer <token>`. Patient tokens are scoped to the patient record created at registration. Administrator tokens are created out of band with `node src/cli/create-admin.js`.
 
 ## Identity
@@ -79,6 +81,19 @@ Booking example:
 
 Slots must be in the future, 15–120 minutes, in 15-minute increments, inside configured clinician availability, and free of an active overlapping appointment. Violations return `409` with `DOCTOR_UNAVAILABLE` or `APPOINTMENT_CONFLICT` where applicable.
 
+`POST /appointments` accepts an optional `Idempotency-Key` request header of 8–128 characters from `A–Z a–z 0–9 _ . : -`. Anything else returns `400 IDEMPOTENCY_KEY_INVALID`. Keys are scoped to a hash of the authenticated account and to this operation, so one account can never observe or replay another's result.
+
+| Situation                                      | Response                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------- |
+| First use of the key                           | The booking is performed normally.                               |
+| Repeat with the identical request              | The original status and body, plus `Idempotency-Replayed: true`. |
+| Same key, different request body               | `409 IDEMPOTENCY_KEY_REUSED`.                                    |
+| Same key while the first call is still running | `409 IDEMPOTENCY_REQUEST_IN_PROGRESS`.                           |
+
+Only successful responses are replayable. Validation failures, booking conflicts, authorization failures, and unexpected errors release the key so the request can be retried safely. Stored keys expire after `IDEMPOTENCY_TTL_SECONDS` (default 24 hours, bounded to 60–86400), which keeps the table from growing without limit.
+
+Overlap protection is enforced by the database, not only by the pre-check. Creation and rescheduling run in a transaction that takes a clinician-scoped advisory lock and re-tests the slot, and migration `004` adds a PostgreSQL exclusion constraint over `(doctor_id, [start_at, end_at))` for active bookings. Two concurrent requests for the same clinician and slot therefore produce exactly one booking; the loser receives `409 APPOINTMENT_CONFLICT` with the same body regardless of which layer rejected it, and no constraint, table, or SQL detail is returned.
+
 ## Administrator operations
 
 | Method | Path                                  | Access        | Purpose                                      |
@@ -92,3 +107,19 @@ Slots must be in the future, 15–120 minutes, in 15-minute increments, inside c
 | `GET`  | `/metrics`                            | Public        | Prometheus-format metrics.                   |
 
 The UI keeps administration at `/admin.html` and API role checks prevent a patient token from reading `/patients` or changing clinicians/availability. Do not infer authorization solely from this browser separation.
+
+### Audit search
+
+`GET /audit-events` returns security audit events, newest first. It requires an administrator token; the check runs at the API and does not depend on the admin UI. Unauthenticated callers receive `401` and patient tokens receive `403`, and the denial is itself audited.
+
+| Filter       | Accepted values                                                                    |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `page`       | `1`–`200` (default `1`)                                                            |
+| `pageSize`   | `1`–`100` (default `25`)                                                           |
+| `action`     | One of the recorded action names, exact match                                      |
+| `result`     | `success`, `failure`, `denied`                                                     |
+| `actor`      | Full account identifier, exact match, 3–320 characters                             |
+| `targetType` | `account`, `session`, `appointment`, `clinician`, `patient`, `route`               |
+| `from`, `to` | RFC 3339 timestamps; `from` must precede `to` and the range must be within 90 days |
+
+All filters are exact-match or range comparisons on indexed columns. There is no wildcard, prefix, free-text, or caller-supplied ordering, so a query cannot be widened into a table scan. Unknown values return `400 VALIDATION_ERROR`. Pagination is returned in `X-Pagination`, and each event contains only `id`, `occurredAt`, `action`, `result`, `actor`, `actorRole`, `targetType`, `targetId`, and `correlationId`.

@@ -1,3 +1,33 @@
+const { createPostgresIdempotencyStore } = require("./idempotency-store");
+const { createPostgresAuditStore } = require("./audit-store");
+const { createPostgresOutbox } = require("./outbox");
+const { withTransaction } = require("./transaction");
+
+// Namespace for pg_advisory_xact_lock so clinician schedule locks cannot collide
+// with any other advisory lock the database may use.
+const CLINICIAN_SCHEDULE_LOCK_NAMESPACE = 8471;
+
+const CONFLICT_SQL = `SELECT 1 FROM appointments WHERE doctor_id = $1 AND status <> 'Cancelled'
+  AND start_at < $3 AND end_at > $2 AND ($4::int IS NULL OR id <> $4) LIMIT 1`;
+
+function appointmentConflict() {
+  const error = new Error("The doctor already has an appointment in that time range");
+  error.statusCode = 409;
+  error.code = "APPOINTMENT_CONFLICT";
+  return error;
+}
+
+// Serialises concurrent writes for one clinician and re-checks the slot inside the
+// transaction, so racing callers receive the documented conflict error rather than
+// an exclusion-constraint violation. The constraint added in migration 004 remains
+// the authoritative guarantee for any write that bypasses this path.
+async function lockClinicianSlot(client, values, excludeId) {
+  if (!values.doctorId || !values.startAt || !values.endAt || values.status === "Cancelled") return;
+  await client.query("SELECT pg_advisory_xact_lock($1, $2)", [CLINICIAN_SCHEDULE_LOCK_NAMESPACE, Number(values.doctorId)]);
+  const conflict = await client.query(CONFLICT_SQL, [values.doctorId, values.startAt, values.endAt, excludeId]);
+  if (conflict.rowCount > 0) throw appointmentConflict();
+}
+
 function appointmentFromRow(row) {
   return {
     id: row.id,
@@ -43,7 +73,11 @@ function userFromRow(row) {
 }
 
 function createPostgresRepositories(pool) {
+  const outbox = createPostgresOutbox(pool);
   return {
+    idempotency: createPostgresIdempotencyStore(pool),
+    outbox,
+    audit: createPostgresAuditStore(pool),
     appointments: {
       async list() {
         const result = await pool.query("SELECT * FROM appointments ORDER BY date ASC, id ASC");
@@ -53,21 +87,31 @@ function createPostgresRepositories(pool) {
         const result = await pool.query("SELECT * FROM appointments WHERE id = $1", [id]);
         return result.rows[0] ? appointmentFromRow(result.rows[0]) : null;
       },
-      async create(values) {
-        const result = await pool.query(
-          `INSERT INTO appointments (patient_name, specialist, date, status, notes, patient_id, doctor_id, start_at, end_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
-          [values.patientName, values.specialist, values.date, values.status, values.notes, values.patientId || null, values.doctorId || null, values.startAt || null, values.endAt || null]
-        );
-        return appointmentFromRow(result.rows[0]);
+      // eventFactory, when supplied, turns the stored appointment into an outbox
+      // event written inside this same transaction.
+      async create(values, eventFactory = null) {
+        return withTransaction(pool, async (client) => {
+          await lockClinicianSlot(client, values, null);
+          const result = await client.query(
+            `INSERT INTO appointments (patient_name, specialist, date, status, notes, patient_id, doctor_id, start_at, end_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+            [values.patientName, values.specialist, values.date, values.status, values.notes, values.patientId || null, values.doctorId || null, values.startAt || null, values.endAt || null]
+          );
+          const appointment = appointmentFromRow(result.rows[0]);
+          if (eventFactory) await outbox.recordWithin(client, eventFactory(appointment));
+          return appointment;
+        });
       },
       async update(id, values) {
-        const result = await pool.query(
-          `UPDATE appointments SET patient_name = $1, specialist = $2, date = $3, status = $4, notes = $5, patient_id = $6, doctor_id = $7, start_at = $8, end_at = $9,
-           cancelled_at = CASE WHEN $4 = 'Cancelled' THEN NOW() ELSE NULL END WHERE id = $10 RETURNING *`,
-          [values.patientName, values.specialist, values.date, values.status, values.notes, values.patientId || null, values.doctorId || null, values.startAt || null, values.endAt || null, id]
-        );
-        return result.rows[0] ? appointmentFromRow(result.rows[0]) : null;
+        return withTransaction(pool, async (client) => {
+          await lockClinicianSlot(client, values, id);
+          const result = await client.query(
+            `UPDATE appointments SET patient_name = $1, specialist = $2, date = $3, status = $4, notes = $5, patient_id = $6, doctor_id = $7, start_at = $8, end_at = $9,
+             cancelled_at = CASE WHEN $4 = 'Cancelled' THEN NOW() ELSE NULL END WHERE id = $10 RETURNING *`,
+            [values.patientName, values.specialist, values.date, values.status, values.notes, values.patientId || null, values.doctorId || null, values.startAt || null, values.endAt || null, id]
+          );
+          return result.rows[0] ? appointmentFromRow(result.rows[0]) : null;
+        });
       },
       async remove(id) {
         const result = await pool.query("DELETE FROM appointments WHERE id = $1 RETURNING id", [id]);
@@ -82,8 +126,7 @@ function createPostgresRepositories(pool) {
         return result.rows[0];
       },
       async hasConflict(doctorId, startAt, endAt, excludeId = null) {
-        const result = await pool.query(`SELECT 1 FROM appointments WHERE doctor_id = $1 AND status <> 'Cancelled'
-          AND start_at < $3 AND end_at > $2 AND ($4::int IS NULL OR id <> $4) LIMIT 1`, [doctorId, startAt, endAt, excludeId]);
+        const result = await pool.query(CONFLICT_SQL, [doctorId, startAt, endAt, excludeId]);
         return result.rowCount > 0;
       }
     },
@@ -108,4 +151,4 @@ function createPostgresRepositories(pool) {
   };
 }
 
-module.exports = { createPostgresRepositories };
+module.exports = { createPostgresRepositories, withTransaction };

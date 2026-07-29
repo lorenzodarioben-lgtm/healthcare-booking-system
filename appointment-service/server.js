@@ -17,9 +17,21 @@ async function startServer() {
   const { app, config, pool } = createProductionApp();
   await runMigrations(pool);
   if (config.environment !== "production") await seedDevelopmentData(pool);
-  return app.listen(config.port, () => {
+  const dispatcher = app.locals.outboxDispatcher;
+  dispatcher.start();
+  const server = app.listen(config.port, () => {
     console.log(`Appointment service listening on port ${config.port}`);
   });
+
+  // Stopping between delivery passes is safe: outbox claims are transaction-scoped
+  // row locks, so an interrupted pass rolls back rather than stranding an event.
+  const shutdown = () => {
+    dispatcher.stop();
+    server.close(() => pool.end().catch(() => {}));
+  };
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
+  return server;
 }
 
 if (require.main === module) {

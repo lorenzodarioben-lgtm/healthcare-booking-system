@@ -17,6 +17,16 @@ test("environment configuration fails clearly for unsafe production database cre
   );
 });
 
+test("idempotency retention defaults on and stays inside a bounded window", () => {
+  const defaults = readRuntimeConfig({ NODE_ENV: "development" });
+  assert.deepEqual(defaults.idempotency, { enabled: true, ttlSeconds: 86400 });
+  assert.equal(readRuntimeConfig({ NODE_ENV: "development", IDEMPOTENCY_TTL_SECONDS: "600" }).idempotency.ttlSeconds, 600);
+  assert.equal(readRuntimeConfig({ NODE_ENV: "development", IDEMPOTENCY_ENABLED: "false" }).idempotency.enabled, false);
+  for (const ttl of ["30", "172800", "not-a-number"]) {
+    assert.throws(() => readRuntimeConfig({ NODE_ENV: "development", IDEMPOTENCY_TTL_SECONDS: ttl }), (error) => error instanceof ConfigurationError && /IDEMPOTENCY_TTL_SECONDS/.test(error.message));
+  }
+});
+
 test("environment configuration accepts production credentials and normalises ports", () => {
   const config = readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", JWT_SECRET: "a-long-enough-jwt-secret-for-a-production-environment", PORT: "3100", DB_PORT: "5433" });
   assert.equal(config.port, 3100);
