@@ -1,4 +1,6 @@
 const { createPostgresIdempotencyStore } = require("./idempotency-store");
+const { createPostgresOutbox } = require("./outbox");
+const { withTransaction } = require("./transaction");
 
 // Namespace for pg_advisory_xact_lock so clinician schedule locks cannot collide
 // with any other advisory lock the database may use.
@@ -12,21 +14,6 @@ function appointmentConflict() {
   error.statusCode = 409;
   error.code = "APPOINTMENT_CONFLICT";
   return error;
-}
-
-async function withTransaction(pool, work) {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const result = await work(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
 }
 
 // Serialises concurrent writes for one clinician and re-checks the slot inside the
@@ -85,8 +72,10 @@ function userFromRow(row) {
 }
 
 function createPostgresRepositories(pool) {
+  const outbox = createPostgresOutbox(pool);
   return {
     idempotency: createPostgresIdempotencyStore(pool),
+    outbox,
     appointments: {
       async list() {
         const result = await pool.query("SELECT * FROM appointments ORDER BY date ASC, id ASC");
@@ -96,7 +85,9 @@ function createPostgresRepositories(pool) {
         const result = await pool.query("SELECT * FROM appointments WHERE id = $1", [id]);
         return result.rows[0] ? appointmentFromRow(result.rows[0]) : null;
       },
-      async create(values) {
+      // eventFactory, when supplied, turns the stored appointment into an outbox
+      // event written inside this same transaction.
+      async create(values, eventFactory = null) {
         return withTransaction(pool, async (client) => {
           await lockClinicianSlot(client, values, null);
           const result = await client.query(
@@ -104,7 +95,9 @@ function createPostgresRepositories(pool) {
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
             [values.patientName, values.specialist, values.date, values.status, values.notes, values.patientId || null, values.doctorId || null, values.startAt || null, values.endAt || null]
           );
-          return appointmentFromRow(result.rows[0]);
+          const appointment = appointmentFromRow(result.rows[0]);
+          if (eventFactory) await outbox.recordWithin(client, eventFactory(appointment));
+          return appointment;
         });
       },
       async update(id, values) {

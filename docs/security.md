@@ -9,7 +9,7 @@
 - **Abuse control:** Redis-backed rate limiting is bounded and has an explicit status endpoint. Availability and conflict checks constrain appointment writes, and a PostgreSQL exclusion constraint makes a double booking impossible even under concurrent requests.
 - **Replay safety:** `POST /appointments` accepts a bounded, character-restricted `Idempotency-Key`. Keys are scoped to a hash of the account, store only successful outcomes, and expire on a configured bound so the table cannot grow without limit.
 - **Sessions:** when Redis is enabled, a signed token must also have an active server-side session; Redis failure is fail-closed for token validation.
-- **Messaging:** RabbitMQ uses an AMQP endpoint, durable topic exchange, publisher confirms, retry/dead-letter handling, and idempotency keys.
+- **Messaging:** RabbitMQ uses an AMQP endpoint, durable topic exchange, publisher confirms, retry/dead-letter handling, and idempotency keys. Notification events are written to a transactional outbox in the same transaction as the appointment, and carry only appointment, patient, and clinician identifiers — never patient names, contact details, or clinical notes.
 - **Runtime:** application images run non-root; Compose and app Kubernetes manifests use read-only root filesystems, dropped capabilities, no-new-privileges, resource limits, probes, and temporary writable mounts only where needed.
 - **Secrets:** `.env*`, key material, common service-account files, and build output are ignored. Repository manifests contain placeholders only.
 
