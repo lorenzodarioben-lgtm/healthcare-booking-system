@@ -12,6 +12,8 @@ The local API base URL is `http://localhost:30007`. Frontend deployments outside
 }
 ```
 
+Every response carries an `X-Request-Id`, and the same value appears as `error.requestId` in error bodies. Supply your own with the `X-Request-Id` request header to correlate a call across the API, the notification outbox, and the worker: it is accepted when it is 8–128 characters of `A–Z a–z 0–9 _ -`, and otherwise replaced with a generated id.
+
 Production requires `JWT_SECRET`; requests then use `Authorization: Bearer <token>`. Patient tokens are scoped to the patient record created at registration. Administrator tokens are created out of band with `node src/cli/create-admin.js`.
 
 ## Identity

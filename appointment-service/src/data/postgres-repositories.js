@@ -1,4 +1,5 @@
 const { createPostgresIdempotencyStore } = require("./idempotency-store");
+const { createPostgresAuditStore } = require("./audit-store");
 const { createPostgresOutbox } = require("./outbox");
 const { withTransaction } = require("./transaction");
 
@@ -76,6 +77,7 @@ function createPostgresRepositories(pool) {
   return {
     idempotency: createPostgresIdempotencyStore(pool),
     outbox,
+    audit: createPostgresAuditStore(pool),
     appointments: {
       async list() {
         const result = await pool.query("SELECT * FROM appointments ORDER BY date ASC, id ASC");

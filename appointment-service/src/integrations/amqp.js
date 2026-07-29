@@ -24,9 +24,11 @@ function createEventPublisher(config = { enabled: false }, connect = amqp.connec
     status: () => ({ enabled: Boolean(config.enabled), connected: Boolean(channel), exchange: config.exchange, lastError }),
     // eventId lets the caller carry an outbox identity through to the broker, so a
     // republished event is recognised as a duplicate rather than delivered twice.
-    async publish(type, payload, { eventId } = {}) {
+    // correlationId travels as AMQP message metadata so the consumer can log the
+    // request that caused the event.
+    async publish(type, payload, { eventId, correlationId } = {}) {
       if (!config.enabled) return { published: false, reason: "disabled" };
-      try { const active = await ensureChannel(); const event = { id: eventId || crypto.randomUUID(), type, occurredAt: new Date().toISOString(), payload }; active.publish(config.exchange, type, Buffer.from(JSON.stringify(event)), { contentType: "application/json", deliveryMode: 2, messageId: event.id, type }); await active.waitForConfirms(); lastError = null; return { published: true, event }; }
+      try { const active = await ensureChannel(); const event = { id: eventId || crypto.randomUUID(), type, occurredAt: new Date().toISOString(), correlationId: correlationId || null, payload }; active.publish(config.exchange, type, Buffer.from(JSON.stringify(event)), { contentType: "application/json", deliveryMode: 2, messageId: event.id, type, ...(correlationId ? { correlationId } : {}) }); await active.waitForConfirms(); lastError = null; return { published: true, event }; }
       catch (error) { lastError = connectionState(error); return { published: false, reason: "unavailable" }; }
     }
   };

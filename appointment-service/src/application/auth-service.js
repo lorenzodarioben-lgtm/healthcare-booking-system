@@ -3,7 +3,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { AppError } = require("../http/errors");
 
-function createAuthService(config = { enabled: false }, repositories = {}, sessionStore = { create: async () => {}, isActive: async () => true, revoke: async () => {}, status: () => ({ enabled: false }) }) {
+function createAuthService(config = { enabled: false }, repositories = {}, sessionStore = { create: async () => {}, isActive: async () => true, revoke: async () => {}, status: () => ({ enabled: false }) }, audit = { actions: {}, record: async () => {} }) {
   function disabled() { throw new AppError({ code: "AUTH_DISABLED", message: "Authentication is not configured", status: 503 }); }
   return {
     status: () => ({ enabled: Boolean(config.enabled), tokenType: "Bearer", provider: config.enabled ? "local" : null, sessions: sessionStore.status() }),
@@ -13,20 +13,27 @@ function createAuthService(config = { enabled: false }, repositories = {}, sessi
       const token = jwt.sign({ sub: user.email, role: user.role, patientId: user.patientId || undefined, sid: sessionId }, config.jwtSecret, { algorithm: "HS256", expiresIn: config.jwtTtl, issuer: "healthcare-booking-api", audience: "healthcare-booking-web" });
       return { token, tokenType: "Bearer", expiresIn: config.jwtTtl, user: { email: user.email, role: user.role } };
     },
-    async login({ email, password }) {
+    async login({ email, password }, context = {}) {
       if (!config.enabled) disabled();
       const normalisedEmail = email.toLowerCase();
       const user = repositories.users && await repositories.users.findByEmail(normalisedEmail);
-      if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw new AppError({ code: "INVALID_CREDENTIALS", message: "Email or password is incorrect", status: 401 });
+      // The attempted address is recorded so repeated failures against one account are
+      // visible. The submitted password is never read into the audit path.
+      if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+        await audit.record({ action: audit.actions.loginFailed, result: "failure", actor: normalisedEmail, actorRole: "anonymous", targetType: "account", correlationId: context.correlationId });
+        throw new AppError({ code: "INVALID_CREDENTIALS", message: "Email or password is incorrect", status: 401 });
+      }
+      await audit.record({ action: audit.actions.loginSucceeded, result: "success", actor: normalisedEmail, actorRole: user.role, targetType: "account", targetId: String(user.id), correlationId: context.correlationId });
       return this.issue(user);
     },
-    async registerPatient({ fullName, email, password, phone = "", dateOfBirth = "" }) {
+    async registerPatient({ fullName, email, password, phone = "", dateOfBirth = "" }, context = {}) {
       if (!config.enabled) disabled();
       if (!repositories.users || !repositories.patients) throw new AppError({ code: "ACCOUNT_STORE_UNAVAILABLE", message: "Account storage is not configured", status: 503 });
       const normalisedEmail = email.toLowerCase();
       if (await repositories.users.findByEmail(normalisedEmail)) throw new AppError({ code: "CONFLICT", message: "An account already exists for that email", status: 409 });
       const patient = await repositories.patients.create({ fullName, email: normalisedEmail, phone, dateOfBirth, notes: "" });
       const user = await repositories.users.create({ email: normalisedEmail, passwordHash: await bcrypt.hash(password, 12), role: "patient", patientId: patient.id });
+      await audit.record({ action: audit.actions.registered, result: "success", actor: normalisedEmail, actorRole: "patient", targetType: "account", targetId: String(user.id), correlationId: context.correlationId });
       return this.issue(user);
     },
     async verify(token) {
@@ -37,7 +44,12 @@ function createAuthService(config = { enabled: false }, repositories = {}, sessi
       if (!(await sessionStore.isActive(claims.sid))) throw new AppError({ code: "UNAUTHORIZED", message: "A valid access token is required", status: 401 });
       return claims;
     },
-    async logout(token) { const claims = await this.verify(token); await sessionStore.revoke(claims.sid); }
+    async logout(token, context = {}) {
+      const claims = await this.verify(token);
+      await sessionStore.revoke(claims.sid);
+      // The session id identifies the revoked session; the token itself is never recorded.
+      await audit.record({ action: audit.actions.sessionRevoked, result: "success", actor: claims.sub, actorRole: claims.role, targetType: "session", targetId: claims.sid, correlationId: context.correlationId });
+    }
   };
 }
 

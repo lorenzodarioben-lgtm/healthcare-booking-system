@@ -51,7 +51,9 @@ Migrations are numbered and recorded in `schema_migrations`; the migration CLI a
 
 ## Observability and reliability
 
-Every request receives an `X-Request-Id`; structured logs redact common credential fields. `/ready` fails if PostgreSQL cannot be queried, while `/live` only reflects process liveness. `/metrics` exposes process, HTTP, database, and notification-outbox signals for Prometheus. The provided Grafana content is a starting point and does not constitute alerting or an operations runbook.
+Every request receives an `X-Request-Id`, which is also the correlation id used everywhere else. A supplied value is accepted only if it is 8–128 characters of `A–Z a–z 0–9 _ -`; anything else is replaced with a fresh UUID, so nothing unvalidated is echoed back or stored. That alphabet excludes dots, slashes, whitespace, and control characters, which is why a correlation id can never become a file path, a header injection, or a SQL or shell fragment. It is diagnostic only: nothing keys, joins, or authorises on it, and it is never used as a metric label.
+
+The id appears in the structured request log, in the `X-Request-Id` response header, in the `requestId` field of every error body, on the outbox row, on the AMQP message's `correlationId` property, and in the notification worker's delivery record and log line. The worker re-validates the value from broker metadata rather than trusting it. Structured logs redact common credential fields. `/ready` fails if PostgreSQL cannot be queried, while `/live` only reflects process liveness. `/metrics` exposes process, HTTP, database, and notification-outbox signals for Prometheus. The provided Grafana content is a starting point and does not constitute alerting or an operations runbook.
 
 ### Notification outbox delivery
 

@@ -9,7 +9,7 @@ function createDeliveryStore() {
       // Events intentionally carry identifiers rather than patient names or notes, so
       // nothing recorded here needs to hold personal detail.
       const appointment = event.payload;
-      const delivery = { id: deliveries.length + 1, eventId: event.id, appointmentId: appointment.appointmentId ?? appointment.id ?? null, patientId: appointment.patientId ?? null, doctorId: appointment.doctorId ?? null, specialist: appointment.specialist || "", status: appointment.status || "Booked", startAt: appointment.startAt ?? null, state: "delivered", attempt, deliveredAt: new Date().toISOString(), source };
+      const delivery = { id: deliveries.length + 1, eventId: event.id, correlationId: event.correlationId ?? null, appointmentId: appointment.appointmentId ?? appointment.id ?? null, patientId: appointment.patientId ?? null, doctorId: appointment.doctorId ?? null, specialist: appointment.specialist || "", status: appointment.status || "Booked", startAt: appointment.startAt ?? null, state: "delivered", attempt, deliveredAt: new Date().toISOString(), source };
       deliveries.push(delivery); deliveryByEventId.set(event.id, delivery);
       return { duplicate: false, delivery };
     },

@@ -3,6 +3,15 @@ const amqp = require("amqplib");
 // /queue/status and /health surface this value, so it is reduced to a fixed token.
 // Raw driver and handler messages are unbounded and can embed the broker URL, its
 // credentials, or event content.
+// Broker metadata is untrusted input here, so the publisher's normalisation is
+// repeated rather than assumed. An unusable value becomes null instead of being
+// stored or logged as-is.
+const CORRELATION_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
+
+function safeCorrelationId(value) {
+  return typeof value === "string" && CORRELATION_PATTERN.test(value.trim()) ? value.trim() : null;
+}
+
 function stateOf(error) {
   if (/ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH/.test(error?.code || error?.message || "")) return "unreachable";
   if (/ACCESS[-_]REFUSED|403/.test(error?.message || "")) return "rejected_credentials";
@@ -31,7 +40,9 @@ function createNotificationConsumer(config = { enabled: false }, connect = amqp.
           if (!message) return;
           const attempt = Number(message.properties?.headers?.["x-retry-count"] || 0);
           try {
-            const outcome = await onEvent(JSON.parse(message.content.toString("utf8")), "amqp", attempt + 1);
+            const event = JSON.parse(message.content.toString("utf8"));
+            const correlationId = safeCorrelationId(message.properties?.correlationId) || safeCorrelationId(event.correlationId);
+            const outcome = await onEvent({ ...event, correlationId }, "amqp", attempt + 1);
             if (outcome?.duplicate) status.duplicateCount += 1;
             else status.consumedCount += 1;
             channel.ack(message);
@@ -49,4 +60,4 @@ function createNotificationConsumer(config = { enabled: false }, connect = amqp.
   };
 }
 
-module.exports = { createNotificationConsumer };
+module.exports = { createNotificationConsumer, safeCorrelationId };

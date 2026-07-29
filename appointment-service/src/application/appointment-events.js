@@ -14,8 +14,10 @@ function appointmentEventPayload(appointment) {
   };
 }
 
-function appointmentCreatedEvent(appointment) {
-  return { type: "appointment.created", payload: appointmentEventPayload(appointment) };
+// The correlation id travels with the event so a booking can be followed from the
+// HTTP request through the outbox and RabbitMQ into the notification worker.
+function appointmentCreatedEvent(appointment, correlationId = null) {
+  return { type: "appointment.created", payload: appointmentEventPayload(appointment), correlationId: correlationId || null };
 }
 
 module.exports = { appointmentCreatedEvent, appointmentEventPayload };

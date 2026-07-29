@@ -29,6 +29,12 @@ function mapError(error) {
 function errorHandler(error, req, res, next) {
   const mapped = mapError(error);
   const isProduction = req.app.locals.environment === "production";
+  // Every route that refuses an authenticated caller reaches this handler, so
+  // recording denials here covers them all rather than relying on each route.
+  const audit = req.app.locals.audit;
+  if (audit && mapped.status === 403) {
+    audit.record({ action: audit.actions.authorizationDenied, result: "denied", actor: req.auth?.sub || null, actorRole: req.auth?.role, targetType: "route", targetId: req.route?.path || null, correlationId: req.correlationId }).catch(() => {});
+  }
   const contract = { error: { code: mapped.code, message: mapped.expose ? mapped.message : "An unexpected error occurred", requestId: req.requestId } };
   if (mapped.fields) contract.error.fields = mapped.fields;
   if (!isProduction && !mapped.expose) contract.error.detail = error.message;

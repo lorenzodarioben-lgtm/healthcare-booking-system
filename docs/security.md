@@ -8,6 +8,7 @@
 - **Errors and logs:** error responses avoid infrastructure detail in production. Structured request logs redact authorization, cookie, password, token, and secret fields.
 - **Abuse control:** Redis-backed rate limiting is bounded and has an explicit status endpoint. Availability and conflict checks constrain appointment writes, and a PostgreSQL exclusion constraint makes a double booking impossible even under concurrent requests.
 - **Replay safety:** `POST /appointments` accepts a bounded, character-restricted `Idempotency-Key`. Keys are scoped to a hash of the account, store only successful outcomes, and expire on a configured bound so the table cannot grow without limit.
+- **Audit trail:** sign-in successes and failures, registration, session revocation, authorization denials, appointment creation/rescheduling/cancellation/deletion, availability replacement, and clinician and patient record creation are appended to `security_audit_events`. Each row holds only actor, role, action, target type, target id, result, timestamp, and correlation id — all drawn from fixed vocabularies or length-bounded. A database trigger rejects `UPDATE` and `DELETE`.
 - **Sessions:** when Redis is enabled, a signed token must also have an active server-side session; Redis failure is fail-closed for token validation.
 - **Messaging:** RabbitMQ uses an AMQP endpoint, durable topic exchange, publisher confirms, retry/dead-letter handling, and idempotency keys. Notification events are written to a transactional outbox in the same transaction as the appointment, and carry only appointment, patient, and clinician identifiers — never patient names, contact details, or clinical notes.
 - **Runtime:** application images run non-root; Compose and app Kubernetes manifests use read-only root filesystems, dropped capabilities, no-new-privileges, resource limits, probes, and temporary writable mounts only where needed.
@@ -22,6 +23,7 @@ The Kubernetes network policies are examples. Enforcement depends on the chosen 
 ## Deliberate limitations
 
 - No MFA, password-reset, email verification, account lockout, audit-log retention policy, or external identity provider is implemented.
+- The audit trail is an engineering record, not a regulatory or clinical compliance artefact. The append-only trigger is a safeguard, not tamper-proof storage: a role with sufficient privilege can drop it, so real immutability needs these rows shipped to append-only external storage. The table stores account email addresses as the actor identifier, records no client IP address, and has no retention or archival policy.
 - No clinical consent, medical-record, billing, real reminder, or real notification-provider integration exists.
 - Redis rate limiting intentionally fails open to preserve basic service availability; protect public deployment with an edge rate limiter/WAF as well.
 - This project has not completed a security audit, penetration test, privacy assessment, availability exercise, or formal WCAG audit. It must not be represented as certified or production-ready for handling sensitive health information without those activities.

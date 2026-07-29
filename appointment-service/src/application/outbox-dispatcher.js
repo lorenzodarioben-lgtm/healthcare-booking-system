@@ -25,7 +25,7 @@ function createOutboxDispatcher({ outbox, publisher, metrics = null, logger = nu
 
   async function deliverPending(limit = settings.batchSize) {
     const outcomes = await outbox.processBatch(limit, async (event) => {
-      const result = await publisher.publish(event.type, event.payload, { eventId: event.eventId });
+      const result = await publisher.publish(event.type, event.payload, { eventId: event.eventId, correlationId: event.correlationId });
       if (result.published) return { outcome: "delivered" };
       const reason = safeReason(result.reason);
       const attempt = Number(event.attempts || 0) + 1;

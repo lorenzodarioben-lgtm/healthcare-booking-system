@@ -1,12 +1,12 @@
 const crypto = require("crypto");
 const { withTransaction } = require("./transaction");
 
-const RECORD_SQL = `INSERT INTO appointment_events (event_id, event_type, payload) VALUES ($1, $2, $3) RETURNING event_id`;
+const RECORD_SQL = `INSERT INTO appointment_events (event_id, event_type, payload, correlation_id) VALUES ($1, $2, $3, $4) RETURNING event_id`;
 
 // SKIP LOCKED lets several instances drain the outbox at once without any of them
 // seeing a row another instance already holds. The lock lives only as long as the
 // surrounding transaction, so a crash or restart releases claims automatically.
-const CLAIM_SQL = `SELECT event_id AS "eventId", event_type AS "type", payload, attempts FROM appointment_events
+const CLAIM_SQL = `SELECT event_id AS "eventId", event_type AS "type", payload, attempts, correlation_id AS "correlationId" FROM appointment_events
   WHERE status = 'pending' AND available_at <= NOW()
   ORDER BY id ASC LIMIT $1
   FOR UPDATE SKIP LOCKED`;
@@ -25,7 +25,7 @@ function createPostgresOutbox(pool) {
     // it describes commit or roll back together.
     async recordWithin(client, event) {
       const eventId = event.eventId || crypto.randomUUID();
-      await client.query(RECORD_SQL, [eventId, event.type, JSON.stringify(event.payload)]);
+      await client.query(RECORD_SQL, [eventId, event.type, JSON.stringify(event.payload), event.correlationId || null]);
       return { ...event, eventId };
     },
     // deliver() returns { outcome: "delivered" | "retry" | "failed", retryInSeconds, reason }.
@@ -64,7 +64,7 @@ function createMemoryOutbox({ now = () => Date.now() } = {}) {
       const claimed = events.filter((event) => event.status === "pending" && event.availableAt <= now()).slice(0, limit);
       const outcomes = { claimed: claimed.length, delivered: 0, retried: 0, failed: 0 };
       for (const event of claimed) {
-        const result = await deliver({ eventId: event.eventId, type: event.type, payload: event.payload, attempts: event.attempts });
+        const result = await deliver({ eventId: event.eventId, type: event.type, payload: event.payload, attempts: event.attempts, correlationId: event.correlationId || null });
         event.attempts += 1;
         if (result.outcome === "delivered") { event.status = "delivered"; event.lastError = null; outcomes.delivered += 1; }
         else if (result.outcome === "failed") { event.status = "failed"; event.lastError = result.reason; outcomes.failed += 1; }

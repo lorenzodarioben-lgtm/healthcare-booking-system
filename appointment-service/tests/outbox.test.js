@@ -108,5 +108,5 @@ test("the PostgreSQL outbox records the event through the caller's transaction c
   assert.match(recorded.eventId, /^[0-9a-f-]{36}$/);
   assert.equal(statements.length, 1, "the event must be written on the caller's client, not a separate connection");
   assert.match(statements[0].sql, /^INSERT INTO appointment_events/);
-  assert.deepEqual(statements[0].params, [recorded.eventId, "appointment.created", JSON.stringify({ appointmentId: 1 })]);
+  assert.deepEqual(statements[0].params, [recorded.eventId, "appointment.created", JSON.stringify({ appointmentId: 1 }), null]);
 });
