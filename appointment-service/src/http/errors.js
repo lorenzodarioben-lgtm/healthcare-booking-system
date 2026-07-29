@@ -18,6 +18,10 @@ function mapError(error) {
   if (error.type === "entity.parse.failed") return new AppError({ code: "BAD_JSON", message: "Request body must be valid JSON", status: 400 });
   if (error.code === "23505") return new AppError({ code: "CONFLICT", message: "A record with that value already exists", status: 409 });
   if (error.code === "23503") return new AppError({ code: "REFERENCE_CONSTRAINT", message: "The referenced resource does not exist", status: 409 });
+  // 23P01 is the appointment overlap exclusion constraint. It is reported with the
+  // same contract as the application-level check so racing clients cannot tell the
+  // two apart, and no constraint or table detail reaches the response.
+  if (error.code === "23P01") return new AppError({ code: "APPOINTMENT_CONFLICT", message: "The doctor already has an appointment in that time range", status: 409 });
   if (error.statusCode && error.code) return new AppError({ code: error.code, message: error.message, status: error.statusCode, fields: error.fields, expose: error.statusCode < 500 });
   return new AppError({ code: "INTERNAL_ERROR", message: "An unexpected error occurred", status: 500, cause: error });
 }

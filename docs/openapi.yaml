@@ -173,6 +173,7 @@ paths:
     post:
       security: [{ bearerAuth: [] }]
       summary: Book an available future appointment
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         {
           required: true,
@@ -256,6 +257,22 @@ components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Optional replay key scoped to the authenticated account and this operation. Repeating an
+        identical request returns the original response with an Idempotency-Replayed header; reusing
+        the key with a different body returns 409 IDEMPOTENCY_KEY_REUSED. Only successful responses
+        are stored, and stored keys expire after IDEMPOTENCY_TTL_SECONDS.
+      schema:
+        {
+          type: string,
+          minLength: 8,
+          maxLength: 128,
+          pattern: "^[A-Za-z0-9_.:-]+$",
+        }
     Id:
       {
         name: id,
@@ -279,7 +296,12 @@ components:
     ValidationError: { description: Invalid request }
     Unauthorized: { description: Valid bearer token required }
     Forbidden: { description: Administrator permission required }
-    Conflict: { description: Conflicting account or appointment state }
+    Conflict:
+      description: >-
+        Conflicting account or appointment state. For appointment writes the error code is
+        DOCTOR_UNAVAILABLE or APPOINTMENT_CONFLICT. APPOINTMENT_CONFLICT is returned whether the
+        overlap was detected by the pre-check, by the in-transaction re-check under the clinician
+        advisory lock, or by the database exclusion constraint.
   schemas:
     Registration:
       type: object

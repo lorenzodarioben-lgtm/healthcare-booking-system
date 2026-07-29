@@ -6,6 +6,7 @@ const { createDirectoryService } = require("./application/directory-service");
 const { createAuthService } = require("./application/auth-service");
 const { createCache, createRateLimiter, createRedisGateway, createSessionStore } = require("./integrations/redis");
 const { createEventPublisher } = require("./integrations/amqp");
+const { createMemoryIdempotencyStore } = require("./data/idempotency-store");
 const { createObservability } = require("./observability");
 const { createRoutes } = require("./http/routes");
 const { errorHandler } = require("./http/errors");
@@ -28,7 +29,8 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   const cache = createCache(redis);
   const rateLimit = createRateLimiter(redis, config.rateLimit);
   const authService = createAuthService(config.auth, repositories, createSessionStore(redis, config.redis));
-  app.use(createRoutes({ appointmentService, cache, directoryService, authService, observability, rateLimit, config, database }));
+  const idempotencyStore = repositories.idempotency || createMemoryIdempotencyStore();
+  app.use(createRoutes({ appointmentService, cache, directoryService, authService, idempotencyStore, observability, rateLimit, config, database }));
   app.use((req, res, next) => next(Object.assign(new Error("Route not found"), { statusCode: 404, code: "NOT_FOUND" })));
   app.use(errorHandler);
   return app;

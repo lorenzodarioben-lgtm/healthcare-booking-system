@@ -6,7 +6,8 @@
 - **Authorization:** patients can only list, read, update, or delete appointments whose `patientId` matches their token. Patient records, clinician writes, and availability writes require `admin`.
 - **Input handling:** Zod schemas validate route parameters, query filters, request payloads, and many public responses. PostgreSQL calls use parameterized values.
 - **Errors and logs:** error responses avoid infrastructure detail in production. Structured request logs redact authorization, cookie, password, token, and secret fields.
-- **Abuse control:** Redis-backed rate limiting is bounded and has an explicit status endpoint. Availability and conflict checks constrain appointment writes.
+- **Abuse control:** Redis-backed rate limiting is bounded and has an explicit status endpoint. Availability and conflict checks constrain appointment writes, and a PostgreSQL exclusion constraint makes a double booking impossible even under concurrent requests.
+- **Replay safety:** `POST /appointments` accepts a bounded, character-restricted `Idempotency-Key`. Keys are scoped to a hash of the account, store only successful outcomes, and expire on a configured bound so the table cannot grow without limit.
 - **Sessions:** when Redis is enabled, a signed token must also have an active server-side session; Redis failure is fail-closed for token validation.
 - **Messaging:** RabbitMQ uses an AMQP endpoint, durable topic exchange, publisher confirms, retry/dead-letter handling, and idempotency keys.
 - **Runtime:** application images run non-root; Compose and app Kubernetes manifests use read-only root filesystems, dropped capabilities, no-new-privileges, resource limits, probes, and temporary writable mounts only where needed.

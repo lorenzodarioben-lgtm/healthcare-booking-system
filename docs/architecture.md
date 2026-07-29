@@ -28,7 +28,8 @@ Patient browser -> register/login -> signed patient token
 Patient browser -> GET doctors / availability
 Patient browser -> POST appointment
 Appointment service -> validate request, future duration, clinician availability, conflict
-Appointment service -> PostgreSQL appointment
+Appointment service -> PostgreSQL transaction: clinician advisory lock, re-check, write
+PostgreSQL -> exclusion constraint rejects any overlap the application missed
 Appointment service -> RabbitMQ appointment.created -> notification worker
 Patient browser -> GET appointments (filtered by token patientId)
 ```

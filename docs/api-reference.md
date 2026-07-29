@@ -79,6 +79,19 @@ Booking example:
 
 Slots must be in the future, 15–120 minutes, in 15-minute increments, inside configured clinician availability, and free of an active overlapping appointment. Violations return `409` with `DOCTOR_UNAVAILABLE` or `APPOINTMENT_CONFLICT` where applicable.
 
+`POST /appointments` accepts an optional `Idempotency-Key` request header of 8–128 characters from `A–Z a–z 0–9 _ . : -`. Anything else returns `400 IDEMPOTENCY_KEY_INVALID`. Keys are scoped to a hash of the authenticated account and to this operation, so one account can never observe or replay another's result.
+
+| Situation                                      | Response                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------- |
+| First use of the key                           | The booking is performed normally.                               |
+| Repeat with the identical request              | The original status and body, plus `Idempotency-Replayed: true`. |
+| Same key, different request body               | `409 IDEMPOTENCY_KEY_REUSED`.                                    |
+| Same key while the first call is still running | `409 IDEMPOTENCY_REQUEST_IN_PROGRESS`.                           |
+
+Only successful responses are replayable. Validation failures, booking conflicts, authorization failures, and unexpected errors release the key so the request can be retried safely. Stored keys expire after `IDEMPOTENCY_TTL_SECONDS` (default 24 hours, bounded to 60–86400), which keeps the table from growing without limit.
+
+Overlap protection is enforced by the database, not only by the pre-check. Creation and rescheduling run in a transaction that takes a clinician-scoped advisory lock and re-tests the slot, and migration `004` adds a PostgreSQL exclusion constraint over `(doctor_id, [start_at, end_at))` for active bookings. Two concurrent requests for the same clinician and slot therefore produce exactly one booking; the loser receives `409 APPOINTMENT_CONFLICT` with the same body regardless of which layer rejected it, and no constraint, table, or SQL detail is returned.
+
 ## Administrator operations
 
 | Method | Path                                  | Access        | Purpose                                      |

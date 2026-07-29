@@ -1,12 +1,14 @@
 const express = require("express");
 const { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware } = require("./schemas");
 const { requireAuthentication, requireRole } = require("../application/auth-service");
+const { idempotency } = require("../application/idempotency");
 
 function asyncRoute(handler) { return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next); }
 
-function createRoutes({ appointmentService, cache, directoryService, authService, observability, rateLimit, config, database }) {
+function createRoutes({ appointmentService, cache, directoryService, authService, idempotencyStore, observability, rateLimit, config, database }) {
   const router = express.Router();
   const authenticated = config.auth?.enabled ? requireAuthentication(authService) : (req, res, next) => next();
+  const idempotentBooking = idempotency(idempotencyStore, config.idempotency, "appointments.create");
   router.get("/live", (req, res) => res.json({ status: "alive", uptimeSeconds: process.uptime() }));
   router.get("/ready", asyncRoute(async (req, res) => { await database.query("SELECT 1"); observability.databaseConnected.set(1); res.json({ status: "ready", database: "connected" }); }));
   router.get("/health", asyncRoute(async (req, res) => { await database.query("SELECT 1"); observability.databaseConnected.set(1); res.json({ status: "OK", appName: config.appName, environment: config.environment, database: "connected" }); }));
@@ -21,7 +23,7 @@ function createRoutes({ appointmentService, cache, directoryService, authService
   router.get("/rate-limit/status", (req, res) => res.json(rateLimit.status()));
   router.get("/appointments", authenticated, validationMiddleware(appointmentListQuerySchema, "query"), asyncRoute(async (req, res) => { const result = await appointmentService.list(req.validated.query, req.auth); res.set("X-Pagination", JSON.stringify(result.pagination)); return sendValidated(res, appointmentResponseSchema.array(), result.items); }));
   router.get("/appointments/:id", authenticated, validationMiddleware(idParamsSchema, "params"), asyncRoute(async (req, res) => sendValidated(res, appointmentResponseSchema, await appointmentService.get(req.validated.params.id, req.auth))));
-  router.post("/appointments", authenticated, rateLimit.middleware("appointment-write"), validationMiddleware(schedulingRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, schedulingResponseSchema, await appointmentService.create(req.validated.body, req.auth), 201)));
+  router.post("/appointments", authenticated, rateLimit.middleware("appointment-write"), validationMiddleware(schedulingRequestSchema, "body"), idempotentBooking, asyncRoute(async (req, res) => sendValidated(res, schedulingResponseSchema, await appointmentService.create(req.validated.body, req.auth), 201)));
   router.put("/appointments/:id", authenticated, validationMiddleware(idParamsSchema, "params"), validationMiddleware(schedulingRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, schedulingResponseSchema, await appointmentService.update(req.validated.params.id, req.validated.body, req.auth))));
   router.delete("/appointments/:id", authenticated, validationMiddleware(idParamsSchema, "params"), asyncRoute(async (req, res) => { await appointmentService.remove(req.validated.params.id, req.auth); res.status(204).end(); }));
   router.get("/stats", asyncRoute(async (req, res) => sendValidated(res, statsResponseSchema, await appointmentService.summary())));
