@@ -45,6 +45,9 @@ jobs:
       - name: Verify repository runtime configuration
         run: npm run verify:repository
 
+      - name: Run operational script safety tests
+        run: npm run test:scripts
+
       - name: Run appointment API unit, integration, and journey tests
         working-directory: appointment-service
         run: npm test

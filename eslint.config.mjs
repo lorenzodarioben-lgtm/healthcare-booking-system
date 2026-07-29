@@ -6,7 +6,9 @@ export default [
       "appointment-service/src/**/*.js",
       "notification-service/src/**/*.js",
       "notification-service/server.js",
-      "scripts/verify-repository.mjs",
+      "scripts/*.mjs",
+      "scripts/lib/*.mjs",
+      "scripts/tests/*.mjs",
     ],
     languageOptions: { ecmaVersion: "latest", globals: globals.node },
     rules: {

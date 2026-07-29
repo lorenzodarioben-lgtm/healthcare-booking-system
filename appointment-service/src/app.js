@@ -39,7 +39,7 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   const rateLimit = createRateLimiter(redis, config.rateLimit);
   const authService = createAuthService(config.auth, repositories, createSessionStore(redis, config.redis), audit);
   const idempotencyStore = repositories.idempotency || createMemoryIdempotencyStore();
-  app.use(createRoutes({ appointmentService, cache, directoryService, authService, idempotencyStore, observability, rateLimit, config, database }));
+  app.use(createRoutes({ appointmentService, audit, cache, directoryService, authService, idempotencyStore, observability, rateLimit, config, database }));
   app.use((req, res, next) => next(Object.assign(new Error("Route not found"), { statusCode: 404, code: "NOT_FOUND" })));
   app.use(errorHandler);
   return app;

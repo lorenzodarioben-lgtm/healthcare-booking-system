@@ -1,11 +1,11 @@
 const express = require("express");
-const { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware } = require("./schemas");
+const { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware } = require("./schemas");
 const { requireAuthentication, requireRole } = require("../application/auth-service");
 const { idempotency } = require("../application/idempotency");
 
 function asyncRoute(handler) { return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next); }
 
-function createRoutes({ appointmentService, cache, directoryService, authService, idempotencyStore, observability, rateLimit, config, database }) {
+function createRoutes({ appointmentService, audit, cache, directoryService, authService, idempotencyStore, observability, rateLimit, config, database }) {
   const router = express.Router();
   const authenticated = config.auth?.enabled ? requireAuthentication(authService) : (req, res, next) => next();
   const idempotentBooking = idempotency(idempotencyStore, config.idempotency, "appointments.create");
@@ -27,6 +27,14 @@ function createRoutes({ appointmentService, cache, directoryService, authService
   router.put("/appointments/:id", authenticated, validationMiddleware(idParamsSchema, "params"), validationMiddleware(schedulingRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, schedulingResponseSchema, await appointmentService.update(req.validated.params.id, req.validated.body, req.auth, { correlationId: req.correlationId }))));
   router.delete("/appointments/:id", authenticated, validationMiddleware(idParamsSchema, "params"), asyncRoute(async (req, res) => { await appointmentService.remove(req.validated.params.id, req.auth, { correlationId: req.correlationId }); res.status(204).end(); }));
   router.get("/stats", asyncRoute(async (req, res) => sendValidated(res, statsResponseSchema, await appointmentService.summary())));
+  // Authorization is enforced here at the API, independently of anything the admin UI
+  // chooses to render. Only the columns named by auditEventResponseSchema are returned.
+  router.get("/audit-events", requireAuthentication(authService), requireRole("admin"), validationMiddleware(auditSearchQuerySchema, "query"), asyncRoute(async (req, res) => {
+    const { page, pageSize, ...filters } = req.validated.query;
+    const result = await audit.search(filters, { page, pageSize });
+    res.set("X-Pagination", JSON.stringify(result.pagination));
+    return sendValidated(res, auditEventResponseSchema.array(), result.items);
+  }));
   router.get("/patients", requireAuthentication(authService), requireRole("admin"), asyncRoute(async (req, res) => sendValidated(res, patientResponseSchema.array(), await directoryService.patients.list())));
   router.get("/patients/:id", requireAuthentication(authService), requireRole("admin"), validationMiddleware(idParamsSchema, "params"), asyncRoute(async (req, res) => sendValidated(res, patientResponseSchema, await directoryService.patients.get(req.validated.params.id))));
   router.post("/patients", requireAuthentication(authService), requireRole("admin"), validationMiddleware(patientRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, patientResponseSchema, await directoryService.patients.create(req.validated.body, req.auth, { correlationId: req.correlationId }), 201)));

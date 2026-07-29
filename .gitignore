@@ -23,6 +23,11 @@ service-account*.json
 npm-debug.log*
 coverage/
 
+# Database backups: real data, never committed
+backups/
+*.dump
+*.sql.gz
+
 # Local build/archive output
 dist/
 build/

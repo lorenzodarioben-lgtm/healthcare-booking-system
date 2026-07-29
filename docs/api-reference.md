@@ -107,3 +107,19 @@ Overlap protection is enforced by the database, not only by the pre-check. Creat
 | `GET`  | `/metrics`                            | Public        | Prometheus-format metrics.                   |
 
 The UI keeps administration at `/admin.html` and API role checks prevent a patient token from reading `/patients` or changing clinicians/availability. Do not infer authorization solely from this browser separation.
+
+### Audit search
+
+`GET /audit-events` returns security audit events, newest first. It requires an administrator token; the check runs at the API and does not depend on the admin UI. Unauthenticated callers receive `401` and patient tokens receive `403`, and the denial is itself audited.
+
+| Filter       | Accepted values                                                                    |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `page`       | `1`–`200` (default `1`)                                                            |
+| `pageSize`   | `1`–`100` (default `25`)                                                           |
+| `action`     | One of the recorded action names, exact match                                      |
+| `result`     | `success`, `failure`, `denied`                                                     |
+| `actor`      | Full account identifier, exact match, 3–320 characters                             |
+| `targetType` | `account`, `session`, `appointment`, `clinician`, `patient`, `route`               |
+| `from`, `to` | RFC 3339 timestamps; `from` must precede `to` and the range must be within 90 days |
+
+All filters are exact-match or range comparisons on indexed columns. There is no wildcard, prefix, free-text, or caller-supplied ordering, so a query cannot be widened into a table scan. Unknown values return `400 VALIDATION_ERROR`. Pagination is returned in `X-Pagination`, and each event contains only `id`, `occurredAt`, `action`, `result`, `actor`, `actorRole`, `targetType`, `targetId`, and `correlationId`.

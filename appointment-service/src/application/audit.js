@@ -16,6 +16,8 @@ const ACTIONS = Object.freeze({
   patientRecordCreated: "patient.record.created"
 });
 
+const TARGET_TYPES = Object.freeze({ account: "account", session: "session", appointment: "appointment", clinician: "clinician", patient: "patient", route: "route" });
+
 const KNOWN_ACTIONS = new Set(Object.values(ACTIONS));
 const RESULTS = new Set(["success", "failure", "denied"]);
 const ROLES = new Set(["patient", "doctor", "admin", "anonymous"]);
@@ -52,6 +54,13 @@ function actorFrom(auth) {
 function createAuditRecorder(store, logger = null) {
   return {
     actions: ACTIONS,
+    targetTypes: TARGET_TYPES,
+    // Filters and the page window are validated at the HTTP boundary; the store only
+    // ever sees normalised values and returns a fixed set of columns.
+    async search(filters, page) {
+      if (!store.search) return { items: [], pagination: { ...page, total: 0, totalPages: 1 } };
+      return store.search(filters, page);
+    },
     async record(details) {
       const event = auditEvent(details);
       try {
@@ -65,4 +74,4 @@ function createAuditRecorder(store, logger = null) {
   };
 }
 
-module.exports = { ACTIONS, actorFrom, auditEvent, createAuditRecorder };
+module.exports = { ACTIONS, TARGET_TYPES, actorFrom, auditEvent, createAuditRecorder };

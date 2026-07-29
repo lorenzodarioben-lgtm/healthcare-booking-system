@@ -1,4 +1,8 @@
 const { z } = require("zod");
+const { ACTIONS, TARGET_TYPES } = require("../application/audit");
+
+const AUDIT_ACTIONS = Object.values(ACTIONS);
+const AUDIT_TARGET_TYPES = Object.values(TARGET_TYPES);
 
 const idParamsSchema = z.object({ id: z.coerce.number().int().positive() });
 const appointmentStatusSchema = z.enum(["Booked", "Completed", "Cancelled"]);
@@ -33,6 +37,36 @@ const doctorRequestSchema = z.object({
 });
 const doctorResponseSchema = doctorRequestSchema.extend({ id: z.number().int().positive() });
 const statsResponseSchema = z.object({ total: z.number().int().nonnegative(), booked: z.number().int().nonnegative(), completed: z.number().int().nonnegative(), cancelled: z.number().int().nonnegative() });
+// Audit search accepts only exact-match filters drawn from the recorder's own
+// vocabularies, a bounded page window, and a date range capped at 90 days. There is
+// no free-text or wildcard filter, so a caller cannot widen a query into a scan.
+const AUDIT_MAX_RANGE_DAYS = 90;
+const auditSearchQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(200).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(25),
+    action: z.enum(AUDIT_ACTIONS).optional(),
+    result: z.enum(["success", "failure", "denied"]).optional(),
+    actor: z.string().trim().toLowerCase().min(3).max(320).optional(),
+    targetType: z.enum(AUDIT_TARGET_TYPES).optional(),
+    from: z.string().datetime({ offset: true }).optional(),
+    to: z.string().datetime({ offset: true }).optional()
+  })
+  .refine((query) => !query.from || !query.to || new Date(query.from) < new Date(query.to), { message: "from must be earlier than to", path: ["from"] })
+  .refine((query) => !query.from || !query.to || new Date(query.to) - new Date(query.from) <= AUDIT_MAX_RANGE_DAYS * 86400000, { message: `from and to must span at most ${AUDIT_MAX_RANGE_DAYS} days`, path: ["to"] });
+
+const auditEventResponseSchema = z.object({
+  id: z.number().int().positive(),
+  occurredAt: z.string(),
+  action: z.string().max(64),
+  result: z.enum(["success", "failure", "denied"]),
+  actor: z.string().max(320).nullable(),
+  actorRole: z.enum(["patient", "doctor", "admin", "anonymous"]),
+  targetType: z.string().max(64).nullable(),
+  targetId: z.string().max(64).nullable(),
+  correlationId: z.string().max(128).nullable()
+});
+
 const loginRequestSchema = z.object({ email: z.string().trim().email().max(254), password: z.string().min(8).max(256) });
 const accountRoleSchema = z.enum(["patient", "doctor", "admin"]);
 const loginResponseSchema = z.object({ token: z.string().min(20), tokenType: z.literal("Bearer"), expiresIn: z.string(), user: z.object({ email: z.string().email(), role: accountRoleSchema }) });
@@ -61,4 +95,4 @@ function sendValidated(res, schema, value, status = 200) {
   return res.status(status).json(result.data);
 }
 
-module.exports = { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware };
+module.exports = { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware };

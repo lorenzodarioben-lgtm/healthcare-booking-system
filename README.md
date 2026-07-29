@@ -70,6 +70,7 @@ The appointment service suite includes unit tests, HTTP integration tests, and a
 - [OpenAPI description](docs/openapi.yaml)
 - [Deployment guide](docs/deployment.md)
 - [Security model and limits](docs/security.md)
+- [Backup and restore](docs/backup-restore.md)
 
 `/health`, `/ready`, `/live`, and `/metrics` support runtime monitoring. `/cache/status` and `/rate-limit/status` show bounded operational state without returning credentials. Notification delivery is simulated: the worker records events and does not send email or SMS.
 
