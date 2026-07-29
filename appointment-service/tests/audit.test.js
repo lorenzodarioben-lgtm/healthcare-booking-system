@@ -136,6 +136,28 @@ test("event fields are normalised to fixed vocabularies and bounded lengths", ()
   assert.deepEqual(auditEvent({ action: ACTIONS.loginFailed, result: "failure" }), { action: "auth.login.failed", result: "failure", actor: null, actorRole: "anonymous", targetType: null, targetId: null, correlationId: null });
 });
 
+test("audit metrics use only the fixed action and result labels", async () => {
+  const observed = [];
+  const recorder = createAuditRecorder(createMemoryAuditStore(), null, { inc: (labels) => observed.push(labels) });
+  await recorder.record({ action: ACTIONS.loginFailed, result: "failure", actor: "someone@example.test", actorRole: "patient", targetType: "account", targetId: "42", correlationId: "trace-metric-00000001" });
+
+  assert.deepEqual(observed, [{ action: "auth.login.failed", result: "failure" }]);
+  const serialised = JSON.stringify(observed);
+  for (const identity of ["someone@example.test", "42", "trace-metric-00000001"]) {
+    assert.equal(serialised.includes(identity), false, `${identity} must never become a metric label`);
+  }
+});
+
+test("the metrics endpoint publishes audit and outbox series", async () => {
+  const response = await fetch(`${baseUrl}/metrics`);
+  const body = await response.text();
+  assert.equal(response.status, 200);
+  for (const metric of ["healthcare_audit_events_total", "healthcare_outbox_events_total", "healthcare_outbox_events", "healthcare_http_requests_total", "healthcare_database_connected"]) {
+    assert.match(body, new RegExp(`^# HELP ${metric} `, "m"), `${metric} must be exported`);
+  }
+  assert.equal(body.includes("jordan@example.test"), false, "metrics must not carry account identity");
+});
+
 test("a failing audit store never breaks the action being recorded", async () => {
   const recorder = createAuditRecorder({ append: async () => { throw new Error("audit storage unavailable"); } });
   const event = await recorder.record({ action: ACTIONS.loginSucceeded, result: "success", actor: "someone@example.test", actorRole: "admin" });

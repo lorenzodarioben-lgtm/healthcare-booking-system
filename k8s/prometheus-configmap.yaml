@@ -10,6 +10,9 @@ data:
       scrape_interval: 10s
       evaluation_interval: 10s
 
+    rule_files:
+      - /etc/prometheus/alerts.yml
+
     scrape_configs:
       - job_name: prometheus
         static_configs:
@@ -21,3 +24,114 @@ data:
         static_configs:
           - targets:
               - appointment-service:3000
+
+  # Reference alerting rules. There is no Alertmanager in this project, so these
+  # evaluate and show in the Prometheus UI only: routing, silencing, and on-call
+  # escalation are deployment concerns that are not implemented here. Every threshold
+  # is a starting point chosen for a local stack, not a value derived from production
+  # traffic, and should be re-based against a real workload before it is trusted.
+  alerts.yml: |
+    groups:
+      - name: appointment-availability
+        rules:
+          - alert: AppointmentServiceDown
+            expr: up{job="appointment-service"} == 0
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: The appointment service is not being scraped
+              runbook: docs/runbook.md#the-service-is-down-or-not-ready
+
+          - alert: DatabaseUnreachable
+            expr: healthcare_database_connected == 0
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: The latest health check could not reach PostgreSQL
+              runbook: docs/runbook.md#the-service-is-down-or-not-ready
+
+          - alert: ElevatedServerErrors
+            expr: |
+              sum(rate(healthcare_http_requests_total{status_code=~"5.."}[5m]))
+                / clamp_min(sum(rate(healthcare_http_requests_total[5m])), 0.001) > 0.02
+            for: 10m
+            labels:
+              severity: critical
+            annotations:
+              summary: More than 2 percent of responses are 5xx over 10 minutes
+              runbook: docs/runbook.md#requests-are-failing-with-5xx
+
+          - alert: ApiLatencyDegraded
+            expr: |
+              histogram_quantile(0.95,
+                sum(rate(healthcare_http_request_duration_seconds_bucket[10m])) by (le, route)) > 2
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: p95 latency for a route has exceeded 2 seconds
+              runbook: docs/runbook.md#latency-has-degraded
+
+      - name: notification-outbox
+        rules:
+          - alert: OutboxBacklogGrowing
+            expr: healthcare_outbox_events{status="pending"} > 100
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: Notification events are accumulating without being delivered
+              runbook: docs/runbook.md#the-outbox-backlog-is-growing
+
+          - alert: OutboxEventsFailedPermanently
+            expr: increase(healthcare_outbox_events_total{outcome="failed"}[1h]) > 0
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: An event exhausted its retries and will not be delivered
+              runbook: docs/runbook.md#an-event-failed-permanently
+
+          - alert: OutboxRetryRateHigh
+            expr: |
+              sum(rate(healthcare_outbox_events_total{outcome="retried"}[10m]))
+                > sum(rate(healthcare_outbox_events_total{outcome="delivered"}[10m]))
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: Outbox retries now exceed successful deliveries
+              runbook: docs/runbook.md#the-outbox-backlog-is-growing
+
+      - name: booking-and-access
+        rules:
+          - alert: BookingConflictRateHigh
+            expr: |
+              sum(rate(healthcare_http_requests_total{route="/appointments",status_code="409"}[10m]))
+                / clamp_min(sum(rate(healthcare_http_requests_total{route="/appointments"}[10m])), 0.001) > 0.2
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: Over 20 percent of booking attempts are being rejected as conflicts
+              runbook: docs/runbook.md#bookings-are-being-rejected-as-conflicts
+
+          - alert: AuthenticationFailureSpike
+            expr: sum(rate(healthcare_audit_events_total{action="auth.login.failed"}[5m])) > 1
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: Sustained sign-in failures may indicate credential stuffing
+              runbook: docs/runbook.md#sign-in-failures-or-authorization-denials-have-spiked
+
+          - alert: AuthorizationDenialSpike
+            expr: sum(rate(healthcare_audit_events_total{action="authorization.denied"}[5m])) > 0.5
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: Sustained authorization denials may indicate probing or a broken client
+              runbook: docs/runbook.md#sign-in-failures-or-authorization-denials-have-spiked

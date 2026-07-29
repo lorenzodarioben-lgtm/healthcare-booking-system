@@ -30,7 +30,7 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   const outbox = repositories.outbox || createMemoryOutbox();
   const dispatcher = createOutboxDispatcher({ outbox, publisher, metrics: observability, logger: observability.logger, config: config.outbox });
   app.locals.outboxDispatcher = dispatcher;
-  const audit = createAuditRecorder(repositories.audit || createMemoryAuditStore(), observability.logger);
+  const audit = createAuditRecorder(repositories.audit || createMemoryAuditStore(), observability.logger, observability.auditEvents);
   app.locals.audit = audit;
   const appointmentService = createAppointmentService({ ...repositories, dispatcher, audit, availability: repositories.availability || { listForDoctor: async () => [], replaceForDoctor: async () => [] } });
   const directoryService = createDirectoryService({ ...repositories, audit });

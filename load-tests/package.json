@@ -1,0 +1,6 @@
+{
+  "name": "healthcare-load-tests",
+  "private": true,
+  "type": "module",
+  "description": "k6 load-test plan. type=module lets Node unit-test the same helpers k6 imports."
+}

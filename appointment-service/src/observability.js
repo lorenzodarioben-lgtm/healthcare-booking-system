@@ -12,9 +12,12 @@ function createObservability(config = { enabled: false, level: "info" }) {
   // Label values are drawn from fixed vocabularies, never from event or request data.
   const outboxEvents = new Counter({ name: "healthcare_outbox_events_total", help: "Notification outbox delivery attempts by outcome.", labelNames: ["outcome"], registers: [registry] });
   const outboxPending = new Gauge({ name: "healthcare_outbox_events", help: "Notification outbox events awaiting delivery or permanently failed.", labelNames: ["status"], registers: [registry] });
+  // Both labels come from the audit recorder's fixed vocabularies, so this metric has
+  // a small bounded series count and carries no actor or target identity.
+  const auditEvents = new Counter({ name: "healthcare_audit_events_total", help: "Security audit events by action and result.", labelNames: ["action", "result"], registers: [registry] });
   const requestLogger = pinoHttp({ logger, genReqId: (req) => req.requestId, customProps: (req) => ({ correlationId: req.requestId }), autoLogging: Boolean(config.enabled) });
   function metricMiddleware(req, res, next) { const startedAt = process.hrtime.bigint(); res.on("finish", () => { const route = req.route?.path || req.path || "unknown"; const labels = { method: req.method, route, status_code: String(res.statusCode) }; requests.inc(labels); latency.observe(labels, Number(process.hrtime.bigint() - startedAt) / 1e9); }); next(); }
-  return { logger, requestLogger, metricMiddleware, databaseConnected, outboxEvents, outboxPending, metrics: async () => registry.metrics(), contentType: registry.contentType };
+  return { logger, requestLogger, metricMiddleware, databaseConnected, outboxEvents, outboxPending, auditEvents, metrics: async () => registry.metrics(), contentType: registry.contentType };
 }
 
 module.exports = { createObservability };

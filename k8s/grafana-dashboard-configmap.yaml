@@ -5,55 +5,60 @@ metadata:
   labels:
     app: grafana
 data:
+  # Every expression below uses a metric the appointment service actually exports.
+  # Confirm with: curl -s http://localhost:30007/metrics | grep '^# HELP healthcare_'
   healthcare-dashboard.json: |
     {
       "uid": "healthcare-booking",
       "title": "Healthcare Booking System",
       "timezone": "browser",
       "schemaVersion": 39,
-      "version": 1,
+      "version": 2,
       "refresh": "10s",
       "panels": [
         {
           "id": 1,
           "type": "stat",
-          "title": "Appointments",
-          "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
-          "targets": [
-            { "expr": "healthcare_appointments_total", "refId": "A" }
-          ]
-        },
-        {
-          "id": 2,
-          "type": "stat",
           "title": "Database Connected",
-          "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+          "description": "1 when the most recent health or readiness check reached PostgreSQL.",
+          "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
           "targets": [
             { "expr": "healthcare_database_connected", "refId": "A" }
           ]
         },
         {
+          "id": 2,
+          "type": "stat",
+          "title": "Requests per second",
+          "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+          "targets": [
+            { "expr": "sum(rate(healthcare_http_requests_total[5m]))", "refId": "A" }
+          ]
+        },
+        {
           "id": 3,
           "type": "stat",
-          "title": "Booked",
+          "title": "Outbox pending",
+          "description": "Notification events committed but not yet delivered. A sustained rise means delivery is not keeping up.",
           "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
           "targets": [
-            { "expr": "healthcare_appointments_booked", "refId": "A" }
+            { "expr": "healthcare_outbox_events{status=\"pending\"}", "refId": "A" }
           ]
         },
         {
           "id": 4,
           "type": "stat",
-          "title": "Process Uptime",
+          "title": "Outbox failed",
+          "description": "Events that exhausted their retries. These are never retried again and need manual attention.",
           "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
           "targets": [
-            { "expr": "healthcare_process_uptime_seconds", "refId": "A" }
+            { "expr": "healthcare_outbox_events{status=\"failed\"}", "refId": "A" }
           ]
         },
         {
           "id": 5,
           "type": "timeseries",
-          "title": "API request rate",
+          "title": "API request rate by route and status",
           "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
           "targets": [
             { "expr": "sum(rate(healthcare_http_requests_total[5m])) by (route, status_code)", "refId": "A" }
@@ -62,10 +67,74 @@ data:
         {
           "id": 6,
           "type": "timeseries",
-          "title": "p95 API latency",
+          "title": "p95 API latency by route",
+          "description": "Booking is expected to be the slowest write path and sign-in the slowest read path, because sign-in is bcrypt-bound.",
           "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+          "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
           "targets": [
             { "expr": "histogram_quantile(0.95, sum(rate(healthcare_http_request_duration_seconds_bucket[5m])) by (le, route))", "refId": "A" }
+          ]
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Server error ratio",
+          "description": "Share of responses that are 5xx. The ElevatedServerErrors alert fires above 2 percent.",
+          "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+          "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+          "targets": [
+            { "expr": "sum(rate(healthcare_http_requests_total{status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(healthcare_http_requests_total[5m])), 0.001)", "refId": "A" }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Booking conflict ratio",
+          "description": "Share of /appointments requests rejected as 409. Some conflicts are normal contention; a sustained high ratio suggests availability is too narrow or a client is retrying a taken slot.",
+          "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+          "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+          "targets": [
+            { "expr": "sum(rate(healthcare_http_requests_total{route=\"/appointments\",status_code=\"409\"}[5m])) / clamp_min(sum(rate(healthcare_http_requests_total{route=\"/appointments\"}[5m])), 0.001)", "refId": "A" }
+          ]
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Outbox delivery outcomes",
+          "description": "Delivered, retried, and failed attempts per second. Retries persistently above deliveries means the broker is unhealthy.",
+          "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
+          "targets": [
+            { "expr": "sum(rate(healthcare_outbox_events_total[5m])) by (outcome)", "refId": "A" }
+          ]
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "Security audit events",
+          "description": "Audited actions by outcome. Watch auth.login.failed and authorization.denied for probing.",
+          "gridPos": { "x": 12, "y": 20, "w": 12, "h": 8 },
+          "targets": [
+            { "expr": "sum(rate(healthcare_audit_events_total[5m])) by (action, result)", "refId": "A" }
+          ]
+        },
+        {
+          "id": 11,
+          "type": "timeseries",
+          "title": "Sign-in failures and authorization denials",
+          "gridPos": { "x": 0, "y": 28, "w": 12, "h": 8 },
+          "targets": [
+            { "expr": "sum(rate(healthcare_audit_events_total{action=\"auth.login.failed\"}[5m]))", "legendFormat": "sign-in failed", "refId": "A" },
+            { "expr": "sum(rate(healthcare_audit_events_total{action=\"authorization.denied\"}[5m]))", "legendFormat": "authorization denied", "refId": "B" }
+          ]
+        },
+        {
+          "id": 12,
+          "type": "timeseries",
+          "title": "Process resident memory",
+          "gridPos": { "x": 12, "y": 28, "w": 12, "h": 8 },
+          "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+          "targets": [
+            { "expr": "healthcare_process_process_resident_memory_bytes", "refId": "A" }
           ]
         }
       ]

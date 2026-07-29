@@ -9,6 +9,7 @@ export default [
       "scripts/*.mjs",
       "scripts/lib/*.mjs",
       "scripts/tests/*.mjs",
+      "load-tests/lib/*.js",
     ],
     languageOptions: { ecmaVersion: "latest", globals: globals.node },
     rules: {

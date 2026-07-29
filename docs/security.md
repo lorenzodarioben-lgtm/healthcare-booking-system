@@ -15,6 +15,19 @@
 - **Secrets:** `.env*`, key material, common service-account files, database dumps, and build output are ignored. Repository manifests contain placeholders only.
 - **Operational tooling:** the backup and restore scripts build commands as argument arrays rather than shell strings, keep the password out of `argv`, restrict database identifiers that reach DDL, refuse to overwrite a backup or restore over the configured database without an explicit override, and reject unknown options. See [Backup and restore](backup-restore.md).
 
+## Trust boundaries
+
+| Boundary                        | Untrusted input crossing it                                                                 | Control at the boundary                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser to API                  | Bodies, query strings, route parameters, `Authorization`, `Idempotency-Key`, `X-Request-Id` | Zod validation per location, 100 KB body cap, bounded pagination and filters, JWT verification with issuer/audience, server-side role checks |
+| API to PostgreSQL               | Values derived from user input                                                              | Parameterised queries only; identifiers never interpolated; overlap and vocabulary constraints enforced in the schema                        |
+| API to RabbitMQ                 | Event payloads                                                                              | Identifiers only, never names, contact details, or notes; correlation id already normalised; broker errors reduced to fixed tokens           |
+| RabbitMQ to notification worker | Message body and AMQP properties                                                            | Correlation id re-validated rather than trusted; bounded retry with dead-lettering; duplicate events discarded by event id                   |
+| Operator to tooling             | CLI arguments and environment                                                               | Argument arrays never shell strings, identifiers restricted, unknown options rejected, passwords kept out of `argv`                          |
+| API to Prometheus               | Nothing user-controlled                                                                     | Metric labels come from fixed vocabularies only; no actor, target, correlation id, or route-free-text becomes a label                        |
+
+Values that cross a boundary are never reused as a capability. A correlation id is a log field, a response header, and AMQP metadata — never a file path, database key, or authorization input. An idempotency key is a storage key scoped to a hashed account. Neither is ever a metric label.
+
 ## Required deployment work
 
 Before any real deployment, provide unique secrets through a managed secret system; use TLS end to end; configure trusted proxy and CORS origins; implement backup/restore drills; monitor dead-letter queues; establish alert thresholds; test incident response; and perform privacy, legal, threat-model, and penetration-test reviews appropriate to the jurisdiction and data handled.

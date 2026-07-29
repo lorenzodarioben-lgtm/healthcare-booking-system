@@ -51,7 +51,7 @@ function actorFrom(auth) {
 
 // Recording must never change the outcome of the action being recorded, so a store
 // failure is logged and swallowed rather than surfaced to the caller.
-function createAuditRecorder(store, logger = null) {
+function createAuditRecorder(store, logger = null, metrics = null) {
   return {
     actions: ACTIONS,
     targetTypes: TARGET_TYPES,
@@ -69,6 +69,8 @@ function createAuditRecorder(store, logger = null) {
         if (logger) logger.warn({ event: "audit_write_failed", action: event.action }, "Security audit event could not be stored");
       }
       if (logger) logger.info({ event: "security_audit", ...event }, "Security audit event");
+      // Action and result only: actor and target must never become metric labels.
+      if (metrics) metrics.inc({ action: event.action, result: event.result });
       return event;
     }
   };
