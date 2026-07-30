@@ -1,6 +1,7 @@
 const express = require("express");
 const { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientListQuerySchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware } = require("./schemas");
 const { requireAuthentication, requireRole } = require("../application/auth-service");
+const { AppError } = require("./errors");
 const { idempotency } = require("../application/idempotency");
 
 function asyncRoute(handler) { return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next); }
@@ -9,9 +10,13 @@ function createRoutes({ appointmentService, audit, cache, directoryService, auth
   const router = express.Router();
   const authenticated = config.auth?.enabled ? requireAuthentication(authService) : (req, res, next) => next();
   const idempotentBooking = idempotency(idempotencyStore, config.idempotency, "appointments.create");
+  async function confirmDatabase() {
+    try { await database.query("SELECT 1"); observability.databaseConnected.set(1); }
+    catch { observability.databaseConnected.set(0); throw new AppError({ code: "DATABASE_UNAVAILABLE", message: "Database connectivity is temporarily unavailable", status: 503 }); }
+  }
   router.get("/live", (req, res) => res.json({ status: "alive", uptimeSeconds: process.uptime() }));
-  router.get("/ready", asyncRoute(async (req, res) => { await database.query("SELECT 1"); observability.databaseConnected.set(1); res.json({ status: "ready", database: "connected" }); }));
-  router.get("/health", asyncRoute(async (req, res) => { await database.query("SELECT 1"); observability.databaseConnected.set(1); res.json({ status: "OK", appName: config.appName, environment: config.environment, database: "connected" }); }));
+  router.get("/ready", asyncRoute(async (req, res) => { await confirmDatabase(); res.json({ status: "ready", database: "connected" }); }));
+  router.get("/health", asyncRoute(async (req, res) => { await confirmDatabase(); res.json({ status: "OK", appName: config.appName, environment: config.environment, database: "connected" }); }));
   router.get("/metrics", asyncRoute(async (req, res) => { res.set("Content-Type", observability.contentType); res.send(await observability.metrics()); }));
   router.get("/auth/status", (req, res) => res.json(authService.status()));
   router.post("/auth/login", rateLimit.middleware("login"), validationMiddleware(loginRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.login(req.validated.body, { correlationId: req.correlationId }))));

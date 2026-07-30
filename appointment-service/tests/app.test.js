@@ -20,6 +20,13 @@ after(async () => new Promise((resolve) => server.close(resolve)));
 async function request(path, options = {}) { const response = await fetch(`${baseUrl}${path}`, { ...options, headers: { "content-type": "application/json", ...(options.headers || {}) } }); return { response, body: response.status === 204 ? null : await response.json() }; }
 
 test("composed application exposes health and readiness boundaries", async () => { const health = await request("/health"); assert.equal(health.response.status, 200); assert.equal(health.body.appName, "Test API"); const ready = await request("/ready"); assert.equal(ready.body.status, "ready"); });
+test("readiness returns a stable service-unavailable contract when the database is down", async () => {
+  const app = createApp({ config: { appName: "Test API", environment: "test" }, repositories: createMemoryRepositories(), database: { query: async () => { throw new Error("connection string must not escape"); } } });
+  let temporary; await new Promise((resolve) => { temporary = app.listen(0, "127.0.0.1", resolve); });
+  const response = await fetch(`http://127.0.0.1:${temporary.address().port}/ready`); const body = await response.json();
+  await new Promise((resolve) => temporary.close(resolve));
+  assert.equal(response.status, 503); assert.equal(body.error.code, "DATABASE_UNAVAILABLE"); assert.equal(body.error.message, "Database connectivity is temporarily unavailable");
+});
 test("API responses carry browser hardening headers even when bypassing the proxy", async () => {
   const { response } = await request("/health");
   assert.equal(response.headers.get("cache-control"), "no-store");
