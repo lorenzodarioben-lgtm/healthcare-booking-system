@@ -15,7 +15,7 @@ function createRoutes({ appointmentService, audit, cache, directoryService, auth
   router.get("/metrics", asyncRoute(async (req, res) => { res.set("Content-Type", observability.contentType); res.send(await observability.metrics()); }));
   router.get("/auth/status", (req, res) => res.json(authService.status()));
   router.post("/auth/login", rateLimit.middleware("login"), validationMiddleware(loginRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.login(req.validated.body, { correlationId: req.correlationId }))));
-  router.post("/auth/register", validationMiddleware(registrationRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.registerPatient(req.validated.body, { correlationId: req.correlationId }), 201)));
+  router.post("/auth/register", rateLimit.middleware("registration"), validationMiddleware(registrationRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.registerPatient(req.validated.body, { correlationId: req.correlationId }), 201)));
   router.get("/auth/verify", requireAuthentication(authService), (req, res) => res.json({ valid: true, subject: req.auth.sub, role: req.auth.role }));
   router.get("/auth/me", requireAuthentication(authService), (req, res) => res.json({ email: req.auth.sub, role: req.auth.role, patientId: req.auth.patientId || null }));
   router.post("/auth/logout", requireAuthentication(authService), asyncRoute(async (req, res) => { await authService.logout((req.get("authorization") || "").replace(/^Bearer\s+/i, ""), { correlationId: req.correlationId }); res.status(204).end(); }));
