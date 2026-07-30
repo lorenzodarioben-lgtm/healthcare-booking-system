@@ -108,7 +108,7 @@ Overlap protection is enforced by the database, not only by the pre-check. Creat
 
 | Method | Path                                  | Access        | Purpose                                      |
 | ------ | ------------------------------------- | ------------- | -------------------------------------------- |
-| `GET`  | `/patients`                           | Administrator | List patient records.                        |
+| `GET`  | `/patients`                           | Administrator | List patient records; supports bounded `page`, `pageSize`, `q`, and `sort`, with pagination in `X-Pagination`. |
 | `GET`  | `/patients/:id`                       | Administrator | Read a patient record.                       |
 | `POST` | `/patients`                           | Administrator | Create a patient record without credentials. |
 | `GET`  | `/stats`                              | Public        | Return appointment counts by status.         |

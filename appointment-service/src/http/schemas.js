@@ -20,6 +20,7 @@ const schedulingResponseSchema = appointmentResponseSchema.extend({ patientId: z
 const availabilitySlotSchema = z.object({ dayOfWeek: z.number().int().min(0).max(6), startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/), endTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/) });
 const appointmentListQuerySchema = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20), status: appointmentStatusSchema.optional(), doctorId: z.coerce.number().int().positive().optional(), q: z.string().trim().min(1).max(100).optional(), sort: z.enum(["scheduledAtAsc", "scheduledAtDesc"]).default("scheduledAtAsc") });
 const doctorListQuerySchema = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20), specialty: z.string().trim().min(2).max(120).optional(), q: z.string().trim().min(1).max(100).optional(), sort: z.enum(["nameAsc", "nameDesc"]).default("nameAsc") });
+const patientListQuerySchema = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20), q: z.string().trim().min(1).max(100).optional(), sort: z.enum(["nameAsc", "nameDesc"]).default("nameAsc") });
 const patientRequestSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
@@ -99,4 +100,4 @@ function sendValidated(res, schema, value, status = 200) {
   return res.status(status).json(result.data);
 }
 
-module.exports = { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, passwordSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware };
+module.exports = { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, passwordSchema, patientListQuerySchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware };
