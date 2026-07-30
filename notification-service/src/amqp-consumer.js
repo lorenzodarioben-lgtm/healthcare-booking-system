@@ -21,13 +21,14 @@ function stateOf(error) {
 function createNotificationConsumer(config = { enabled: false }, connect = amqp.connect) {
   const status = { enabled: Boolean(config.enabled), connected: false, consumedCount: 0, retriedCount: 0, deadLetteredCount: 0, duplicateCount: 0, lastError: config.enabled ? null : "disabled" };
   const maxAttempts = config.maxAttempts || 3;
+  let connection; let channel;
   return {
     status: () => ({ ...status, queue: config.queue, exchange: config.exchange, deadLetterQueue: `${config.queue}.dlq`, maxAttempts }),
     async start(onEvent) {
       if (!config.enabled) return;
       try {
-        const connection = await connect(config.url);
-        const channel = await connection.createChannel();
+        connection = await connect(config.url);
+        channel = await connection.createChannel();
         const deadLetterExchange = `${config.exchange}.dead-letter`;
         await channel.assertExchange(config.exchange, "topic", { durable: true });
         await channel.assertExchange(deadLetterExchange, "topic", { durable: true });
@@ -56,6 +57,15 @@ function createNotificationConsumer(config = { enabled: false }, connect = amqp.
         });
         status.connected = true; status.lastError = null;
       } catch (error) { status.connected = false; status.lastError = stateOf(error); }
+    },
+    async stop() {
+      // Closing the channel stops new deliveries first, then the connection flushes
+      // acknowledgements. Both calls are optional so shutdown is safe after a
+      // failed connection attempt and for lightweight test doubles.
+      await channel?.close?.().catch(() => {});
+      await connection?.close?.().catch(() => {});
+      channel = null; connection = null;
+      status.connected = false;
     }
   };
 }
