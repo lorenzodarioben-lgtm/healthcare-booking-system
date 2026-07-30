@@ -14,13 +14,19 @@ const { createObservability } = require("./observability");
 const { createRoutes } = require("./http/routes");
 const { errorHandler } = require("./http/errors");
 const { correlationMiddleware } = require("./http/correlation");
+const { securityHeaders } = require("./http/security-headers");
 
 function createApp({ config, repositories, database = { query: async () => ({}) } }) {
   const app = express();
   app.locals.environment = config.environment;
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy);
-  app.use(cors({ origin: config.corsOrigin }));
+  app.use(securityHeaders());
+  app.use(cors({
+    origin: config.corsOrigin,
+    allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"],
+    exposedHeaders: ["Idempotency-Replayed", "X-Cache", "X-Pagination", "X-Request-Id"]
+  }));
   app.use(express.json({ limit: "100kb" }));
   app.use(correlationMiddleware());
   const observability = createObservability(config.logging);

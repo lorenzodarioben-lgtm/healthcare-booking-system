@@ -17,9 +17,22 @@ function recordNotification(event, source = "http") {
 }
 
 app.get("/health", (req, res) => res.json({ status: "OK", service: "notification-service", deliveries: deliveries.summary(), rabbitmq: consumer.status() }));
+app.get("/ready", (req, res) => {
+  const rabbitmq = consumer.status();
+  if (rabbitmq.enabled && !rabbitmq.connected) return res.status(503).json({ status: "not_ready", rabbitmq: "unavailable" });
+  return res.json({ status: "ready", rabbitmq: rabbitmq.enabled ? "connected" : "disabled" });
+});
 app.get("/notifications", (req, res) => res.json({ ...deliveries.summary(), notifications: deliveries.list() }));
 app.get("/queue/status", (req, res) => res.json(consumer.status()));
 app.post("/notifications", (req, res) => res.status(201).json(recordNotification(req.body || {})));
 
-if (require.main === module) app.listen(process.env.PORT || 4000, () => { console.log("Notification service listening"); consumer.start(recordNotification); });
-module.exports = { app, recordNotification };
+function startServer(port = process.env.PORT || 4000) {
+  const server = app.listen(port, () => { console.log("Notification service listening"); consumer.start(recordNotification); });
+  const shutdown = () => server.close(() => consumer.stop().catch(() => {}));
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
+  return server;
+}
+
+if (require.main === module) startServer();
+module.exports = { app, recordNotification, startServer };

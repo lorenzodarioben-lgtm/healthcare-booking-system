@@ -13,7 +13,10 @@ function createDirectoryService({ patients, doctors, audit = { actions: {}, reco
   const recordCreation = (action, actor, targetType, created, context) => audit.record({ action, result: "success", ...actorFrom(actor), targetType, targetId: String(created.id), correlationId: context.correlationId });
   return {
     patients: {
-      list: () => patients.list(),
+      async list(query = {}) {
+        const result = await patients.list(query);
+        return Array.isArray(result) ? pageResult(result, query, { searchFields: ["fullName", "email", "phone"], sortFields: { nameAsc: "fullName", nameDesc: "fullName" }, defaultSort: "fullName" }) : result;
+      },
       get: (id) => get(patients, "Patient", id),
       async create(payload, actor, context = {}) { const created = await patients.create(patientValues(payload)); await recordCreation(audit.actions.patientRecordCreated, actor, "patient", created, context); return created; }
     },

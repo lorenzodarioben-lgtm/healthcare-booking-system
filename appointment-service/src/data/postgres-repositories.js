@@ -6,6 +6,7 @@ const { withTransaction } = require("./transaction");
 // Namespace for pg_advisory_xact_lock so clinician schedule locks cannot collide
 // with any other advisory lock the database may use.
 const CLINICIAN_SCHEDULE_LOCK_NAMESPACE = 8471;
+const ACCOUNT_REGISTRATION_LOCK_NAMESPACE = 8472;
 
 const CONFLICT_SQL = `SELECT 1 FROM appointments WHERE doctor_id = $1 AND status <> 'Cancelled'
   AND start_at < $3 AND end_at > $2 AND ($4::int IS NULL OR id <> $4) LIMIT 1`;
@@ -145,8 +146,23 @@ function createPostgresRepositories(pool) {
       async replaceForDoctor(doctorId, slots) { const client = await pool.connect(); try { await client.query("BEGIN"); await client.query("DELETE FROM doctor_availability WHERE doctor_id = $1", [doctorId]); for (const slot of slots) await client.query("INSERT INTO doctor_availability (doctor_id, day_of_week, start_time, end_time) VALUES ($1,$2,$3,$4)", [doctorId, slot.dayOfWeek, slot.startTime, slot.endTime]); await client.query("COMMIT"); } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); } return slots; }
     },
     users: {
-      async findByEmail(email) { const result = await pool.query("SELECT * FROM users WHERE email = $1", [email]); return result.rows[0] ? userFromRow(result.rows[0]) : null; },
+      async findByEmail(email) { const result = await pool.query("SELECT * FROM users WHERE LOWER(email) = LOWER($1)", [email]); return result.rows[0] ? userFromRow(result.rows[0]) : null; },
       async create(values) { const result = await pool.query("INSERT INTO users (email, password_hash, role, patient_id) VALUES ($1, $2, $3, $4) RETURNING *", [values.email, values.passwordHash, values.role, values.patientId || null]); return userFromRow(result.rows[0]); }
+    },
+    accounts: {
+      async registerPatient(values) {
+        return withTransaction(pool, async (client) => {
+          // A stable hash-based advisory lock serialises case-insensitive account
+          // creation for one address without locking unrelated registrations.
+          await client.query("SELECT pg_advisory_xact_lock($1, hashtext($2))", [ACCOUNT_REGISTRATION_LOCK_NAMESPACE, values.email]);
+          const existing = await client.query("SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1", [values.email]);
+          if (existing.rowCount) { const error = new Error("An account already exists for that email"); error.code = "23505"; throw error; }
+          const patientResult = await client.query("INSERT INTO patients (full_name, email, phone, date_of_birth, notes) VALUES ($1,$2,$3,$4,'') RETURNING *", [values.fullName, values.email, values.phone, values.dateOfBirth || null]);
+          const patient = patientFromRow(patientResult.rows[0]);
+          const userResult = await client.query("INSERT INTO users (email, password_hash, role, patient_id) VALUES ($1, $2, 'patient', $3) RETURNING *", [values.email, values.passwordHash, patient.id]);
+          return userFromRow(userResult.rows[0]);
+        });
+      }
     }
   };
 }

@@ -18,3 +18,12 @@ test("AMQP consumer retries failures then dead-letters after the configured limi
   await callback({ content: Buffer.from(JSON.stringify({ id: "event-2", payload: {} })), properties: { headers: { "x-retry-count": 1 } } });
   assert.deepEqual(calls, ["retry", "ack", "nack"]); assert.equal(consumer.status().deadLetteredCount, 1);
 });
+
+test("AMQP consumer closes broker resources during graceful shutdown", async () => {
+  const closed = []; const channel = { assertExchange: async () => {}, assertQueue: async () => {}, bindQueue: async () => {}, prefetch: async () => {}, consume: async () => {}, close: async () => { closed.push("channel"); } };
+  const consumer = createNotificationConsumer({ enabled: true, url: "amqp://test", exchange: "events", queue: "notifications" }, async () => ({ createChannel: async () => channel, close: async () => { closed.push("connection"); } }));
+  await consumer.start(async () => {});
+  await consumer.stop();
+  assert.deepEqual(closed, ["channel", "connection"]);
+  assert.equal(consumer.status().connected, false);
+});

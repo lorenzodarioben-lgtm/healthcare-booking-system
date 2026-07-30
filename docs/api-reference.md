@@ -14,6 +14,10 @@ The local API base URL is `http://localhost:30007`. Frontend deployments outside
 
 Every response carries an `X-Request-Id`, and the same value appears as `error.requestId` in error bodies. Supply your own with the `X-Request-Id` request header to correlate a call across the API, the notification outbox, and the worker: it is accepted when it is 8–128 characters of `A–Z a–z 0–9 _ -`, and otherwise replaced with a generated id.
 
+`/live` confirms that the process is running. `/ready` and `/health` also check PostgreSQL; a database failure returns `503 DATABASE_UNAVAILABLE` without driver or credential detail, and updates the database connectivity metric to `0`.
+
+Browser clients may send `Authorization`, `Content-Type`, `Idempotency-Key`, and `X-Request-Id`. CORS responses expose `X-Request-Id`, `X-Pagination`, `X-Cache`, and `Idempotency-Replayed` so a browser can show request and pagination state without inferring it from response bodies.
+
 Production requires `JWT_SECRET`; requests then use `Authorization: Bearer <token>`. Patient tokens are scoped to the patient record created at registration. Administrator tokens are created out of band with `node src/cli/create-admin.js`.
 
 ## Identity
@@ -54,6 +58,14 @@ Availability uses `dayOfWeek` (`0` Sunday through `6` Saturday) and `HH:MM` star
 
 ## Appointments
 
+## Clinician availability integrity
+
+`PUT /doctors/:id/availability` replaces a clinician's weekly schedule. Each
+window must use 15-minute boundaries, finish after it starts, and must not
+overlap another window on the same day. The API sorts accepted windows and
+returns `404` when the clinician no longer exists, rather than accepting an
+orphan schedule.
+
 | Method   | Path                | Access    | Purpose                                                                                                             |
 | -------- | ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/appointments`     | Signed in | List appointments. Patients receive only their own history; administrators receive the operational list.            |
@@ -81,6 +93,8 @@ Booking example:
 
 Slots must be in the future, 15–120 minutes, in 15-minute increments, inside configured clinician availability, and free of an active overlapping appointment. Violations return `409` with `DOCTOR_UNAVAILABLE` or `APPOINTMENT_CONFLICT` where applicable.
 
+Scheduled appointments begin as `Booked`. `Cancelled` and `Completed` records are terminal and cannot be reopened or edited; patients may cancel their own bookings but cannot mark an appointment as completed. Invalid transitions return `409 APPOINTMENT_LIFECYCLE_INVALID`.
+
 `POST /appointments` accepts an optional `Idempotency-Key` request header of 8–128 characters from `A–Z a–z 0–9 _ . : -`. Anything else returns `400 IDEMPOTENCY_KEY_INVALID`. Keys are scoped to a hash of the authenticated account and to this operation, so one account can never observe or replay another's result.
 
 | Situation                                      | Response                                                         |
@@ -98,7 +112,7 @@ Overlap protection is enforced by the database, not only by the pre-check. Creat
 
 | Method | Path                                  | Access        | Purpose                                      |
 | ------ | ------------------------------------- | ------------- | -------------------------------------------- |
-| `GET`  | `/patients`                           | Administrator | List patient records.                        |
+| `GET`  | `/patients`                           | Administrator | List patient records; supports bounded `page`, `pageSize`, `q`, and `sort`, with pagination in `X-Pagination`. |
 | `GET`  | `/patients/:id`                       | Administrator | Read a patient record.                       |
 | `POST` | `/patients`                           | Administrator | Create a patient record without credentials. |
 | `GET`  | `/stats`                              | Public        | Return appointment counts by status.         |

@@ -49,6 +49,11 @@ Re-baseline against `load-tests/README.md` before concluding something is slow; 
 
 ## The outbox backlog is growing
 
+The notification worker's `/health` endpoint is a liveness signal. Its `/ready`
+endpoint returns `503` while a configured RabbitMQ consumer is disconnected; use
+that endpoint for orchestration and investigate the fixed `rabbitmq.lastError`
+status token before restarting the worker.
+
 **Alerts:** `OutboxBacklogGrowing`, `OutboxRetryRateHigh`
 
 Appointments are committed with their notification event in one transaction, so a backlog means delivery is failing, not that bookings are lost. The bookings themselves are fine.

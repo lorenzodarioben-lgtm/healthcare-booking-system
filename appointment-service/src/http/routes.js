@@ -1,6 +1,7 @@
 const express = require("express");
-const { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware } = require("./schemas");
+const { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientListQuerySchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware } = require("./schemas");
 const { requireAuthentication, requireRole } = require("../application/auth-service");
+const { AppError } = require("./errors");
 const { idempotency } = require("../application/idempotency");
 
 function asyncRoute(handler) { return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next); }
@@ -9,13 +10,17 @@ function createRoutes({ appointmentService, audit, cache, directoryService, auth
   const router = express.Router();
   const authenticated = config.auth?.enabled ? requireAuthentication(authService) : (req, res, next) => next();
   const idempotentBooking = idempotency(idempotencyStore, config.idempotency, "appointments.create");
+  async function confirmDatabase() {
+    try { await database.query("SELECT 1"); observability.databaseConnected.set(1); }
+    catch { observability.databaseConnected.set(0); throw new AppError({ code: "DATABASE_UNAVAILABLE", message: "Database connectivity is temporarily unavailable", status: 503, expose: true }); }
+  }
   router.get("/live", (req, res) => res.json({ status: "alive", uptimeSeconds: process.uptime() }));
-  router.get("/ready", asyncRoute(async (req, res) => { await database.query("SELECT 1"); observability.databaseConnected.set(1); res.json({ status: "ready", database: "connected" }); }));
-  router.get("/health", asyncRoute(async (req, res) => { await database.query("SELECT 1"); observability.databaseConnected.set(1); res.json({ status: "OK", appName: config.appName, environment: config.environment, database: "connected" }); }));
+  router.get("/ready", asyncRoute(async (req, res) => { await confirmDatabase(); res.json({ status: "ready", database: "connected" }); }));
+  router.get("/health", asyncRoute(async (req, res) => { await confirmDatabase(); res.json({ status: "OK", appName: config.appName, environment: config.environment, database: "connected" }); }));
   router.get("/metrics", asyncRoute(async (req, res) => { res.set("Content-Type", observability.contentType); res.send(await observability.metrics()); }));
   router.get("/auth/status", (req, res) => res.json(authService.status()));
   router.post("/auth/login", rateLimit.middleware("login"), validationMiddleware(loginRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.login(req.validated.body, { correlationId: req.correlationId }))));
-  router.post("/auth/register", validationMiddleware(registrationRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.registerPatient(req.validated.body, { correlationId: req.correlationId }), 201)));
+  router.post("/auth/register", rateLimit.middleware("registration"), validationMiddleware(registrationRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.registerPatient(req.validated.body, { correlationId: req.correlationId }), 201)));
   router.get("/auth/verify", requireAuthentication(authService), (req, res) => res.json({ valid: true, subject: req.auth.sub, role: req.auth.role }));
   router.get("/auth/me", requireAuthentication(authService), (req, res) => res.json({ email: req.auth.sub, role: req.auth.role, patientId: req.auth.patientId || null }));
   router.post("/auth/logout", requireAuthentication(authService), asyncRoute(async (req, res) => { await authService.logout((req.get("authorization") || "").replace(/^Bearer\s+/i, ""), { correlationId: req.correlationId }); res.status(204).end(); }));
@@ -35,7 +40,7 @@ function createRoutes({ appointmentService, audit, cache, directoryService, auth
     res.set("X-Pagination", JSON.stringify(result.pagination));
     return sendValidated(res, auditEventResponseSchema.array(), result.items);
   }));
-  router.get("/patients", requireAuthentication(authService), requireRole("admin"), asyncRoute(async (req, res) => sendValidated(res, patientResponseSchema.array(), await directoryService.patients.list())));
+  router.get("/patients", requireAuthentication(authService), requireRole("admin"), validationMiddleware(patientListQuerySchema, "query"), asyncRoute(async (req, res) => { const result = await directoryService.patients.list(req.validated.query); res.set("X-Pagination", JSON.stringify(result.pagination)); return sendValidated(res, patientResponseSchema.array(), result.items); }));
   router.get("/patients/:id", requireAuthentication(authService), requireRole("admin"), validationMiddleware(idParamsSchema, "params"), asyncRoute(async (req, res) => sendValidated(res, patientResponseSchema, await directoryService.patients.get(req.validated.params.id))));
   router.post("/patients", requireAuthentication(authService), requireRole("admin"), validationMiddleware(patientRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, patientResponseSchema, await directoryService.patients.create(req.validated.body, req.auth, { correlationId: req.correlationId }), 201)));
   router.get("/doctors", validationMiddleware(doctorListQuerySchema, "query"), asyncRoute(async (req, res) => { const key = `doctors:${JSON.stringify(req.validated.query)}`; const cached = await cache.remember(key, () => directoryService.doctors.list(req.validated.query)); res.set("X-Cache", cached.state); res.set("X-Pagination", JSON.stringify(cached.value.pagination)); return sendValidated(res, doctorResponseSchema.array(), cached.value.items); }));

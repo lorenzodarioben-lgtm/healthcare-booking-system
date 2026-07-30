@@ -1,5 +1,11 @@
 const APPOINTMENT_STATUSES = ["Booked", "Completed", "Cancelled"];
 
+function timeOfDayMinutes(value) {
+  const match = typeof value === "string" && value.match(/^(\d{2}):(\d{2})(?::\d{2})?$/);
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
 function validationError(message, fields) {
   const error = new Error(message);
   error.statusCode = 400;
@@ -46,6 +52,28 @@ function doctorValues(payload = {}) {
   return { fullName, specialty, location, availableDays, notes: typeof payload.notes === "string" ? payload.notes.trim() : "" };
 }
 
+// Weekly availability is a public promise to patients. Validate the whole
+// replacement set, not only each row, so a confusing overlap cannot make it
+// through to the database and produce non-deterministic booking choices.
+function availabilityValues(slots) {
+  const fields = {};
+  const normalised = (Array.isArray(slots) ? slots : []).map((slot, index) => {
+    const start = timeOfDayMinutes(slot.startTime);
+    const end = timeOfDayMinutes(slot.endTime);
+    if (!Number.isInteger(slot.dayOfWeek) || slot.dayOfWeek < 0 || slot.dayOfWeek > 6) fields[`${index}.dayOfWeek`] = "dayOfWeek must be between 0 and 6";
+    if (start === null || end === null) fields[`${index}.time`] = "startTime and endTime must be valid times";
+    else if (start >= end) fields[`${index}.endTime`] = "endTime must be later than startTime";
+    else if (start % 15 || end % 15) fields[`${index}.time`] = "availability times must use 15-minute increments";
+    return { dayOfWeek: slot.dayOfWeek, startTime: String(slot.startTime || "").slice(0, 5), endTime: String(slot.endTime || "").slice(0, 5), start, end, index };
+  }).sort((left, right) => left.dayOfWeek - right.dayOfWeek || left.start - right.start);
+  for (let index = 1; index < normalised.length; index += 1) {
+    const previous = normalised[index - 1]; const current = normalised[index];
+    if (previous.dayOfWeek === current.dayOfWeek && previous.end > current.start) fields[`${current.index}.startTime`] = "availability windows must not overlap";
+  }
+  if (Object.keys(fields).length) throw validationError("Availability schedule is invalid", fields);
+  return normalised.map(({ dayOfWeek, startTime, endTime }) => ({ dayOfWeek, startTime, endTime }));
+}
+
 function positiveId(value) {
   const id = Number(value);
   if (!Number.isInteger(id) || id < 1) {
@@ -57,4 +85,4 @@ function positiveId(value) {
   return id;
 }
 
-module.exports = { APPOINTMENT_STATUSES, appointmentValues, doctorValues, patientValues, positiveId };
+module.exports = { APPOINTMENT_STATUSES, appointmentValues, availabilityValues, doctorValues, patientValues, positiveId };

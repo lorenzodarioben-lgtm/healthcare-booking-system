@@ -20,6 +20,7 @@ const schedulingResponseSchema = appointmentResponseSchema.extend({ patientId: z
 const availabilitySlotSchema = z.object({ dayOfWeek: z.number().int().min(0).max(6), startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/), endTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/) });
 const appointmentListQuerySchema = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20), status: appointmentStatusSchema.optional(), doctorId: z.coerce.number().int().positive().optional(), q: z.string().trim().min(1).max(100).optional(), sort: z.enum(["scheduledAtAsc", "scheduledAtDesc"]).default("scheduledAtAsc") });
 const doctorListQuerySchema = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20), specialty: z.string().trim().min(2).max(120).optional(), q: z.string().trim().min(1).max(100).optional(), sort: z.enum(["nameAsc", "nameDesc"]).default("nameAsc") });
+const patientListQuerySchema = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20), q: z.string().trim().min(1).max(100).optional(), sort: z.enum(["nameAsc", "nameDesc"]).default("nameAsc") });
 const patientRequestSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
@@ -70,7 +71,11 @@ const auditEventResponseSchema = z.object({
 const loginRequestSchema = z.object({ email: z.string().trim().email().max(254), password: z.string().min(8).max(256) });
 const accountRoleSchema = z.enum(["patient", "doctor", "admin"]);
 const loginResponseSchema = z.object({ token: z.string().min(20), tokenType: z.literal("Bearer"), expiresIn: z.string(), user: z.object({ email: z.string().email(), role: accountRoleSchema }) });
-const registrationRequestSchema = patientRequestSchema.pick({ fullName: true, email: true, phone: true, dateOfBirth: true }).extend({ password: z.string().min(12).max(256) });
+// A length-only rule accepts trivially repeated secrets. This remains friendly to
+// passphrases, but rejects common defaults and single-character repetition before
+// bcrypt work is scheduled.
+const passwordSchema = z.string().min(12).max(256).refine((value) => !/^(?:password|changeme|letmein|qwerty|admin|welcome)/i.test(value.trim()), { message: "password is too common" }).refine((value) => !/(.)\1{5,}/.test(value), { message: "password must not contain six repeated characters" });
+const registrationRequestSchema = patientRequestSchema.pick({ fullName: true, email: true, phone: true, dateOfBirth: true }).extend({ password: passwordSchema });
 
 function validationMiddleware(schema, location) {
   return (req, res, next) => {
@@ -95,4 +100,4 @@ function sendValidated(res, schema, value, status = 200) {
   return res.status(status).json(result.data);
 }
 
-module.exports = { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware };
+module.exports = { appointmentListQuerySchema, appointmentRequestSchema, appointmentResponseSchema, auditEventResponseSchema, auditSearchQuerySchema, availabilitySlotSchema, doctorListQuerySchema, doctorRequestSchema, doctorResponseSchema, idParamsSchema, loginRequestSchema, loginResponseSchema, passwordSchema, patientListQuerySchema, patientRequestSchema, patientResponseSchema, registrationRequestSchema, schedulingRequestSchema, schedulingResponseSchema, sendValidated, statsResponseSchema, validationMiddleware };
