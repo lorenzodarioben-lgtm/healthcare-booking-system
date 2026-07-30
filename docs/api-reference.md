@@ -54,6 +54,14 @@ Availability uses `dayOfWeek` (`0` Sunday through `6` Saturday) and `HH:MM` star
 
 ## Appointments
 
+## Clinician availability integrity
+
+`PUT /doctors/:id/availability` replaces a clinician's weekly schedule. Each
+window must use 15-minute boundaries, finish after it starts, and must not
+overlap another window on the same day. The API sorts accepted windows and
+returns `404` when the clinician no longer exists, rather than accepting an
+orphan schedule.
+
 | Method   | Path                | Access    | Purpose                                                                                                             |
 | -------- | ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/appointments`     | Signed in | List appointments. Patients receive only their own history; administrators receive the operational list.            |

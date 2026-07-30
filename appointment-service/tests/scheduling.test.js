@@ -29,3 +29,17 @@ test("scheduling service hides appointments outside a patient role boundary", as
   const result = await service.list({ page: 1, pageSize: 20, sort: "scheduledAtAsc" }, { role: "patient", patientId: 3 });
   assert.deepEqual(result.items.map((appointment) => appointment.id), [1]);
 });
+
+test("availability replacements are ordered, quarter-hour aligned, and non-overlapping", async () => {
+  let saved;
+  const service = createAppointmentService({ appointments: {}, doctors: { findById: async () => ({ id: 2 }) }, patients: {}, availability: { replaceForDoctor: async (id, slots) => { saved = { id, slots }; return slots; } } });
+  await service.availability.replaceForDoctor(2, [{ dayOfWeek: 2, startTime: "13:00", endTime: "17:00" }, { dayOfWeek: 2, startTime: "09:00", endTime: "12:00" }]);
+  assert.deepEqual(saved, { id: 2, slots: [{ dayOfWeek: 2, startTime: "09:00", endTime: "12:00" }, { dayOfWeek: 2, startTime: "13:00", endTime: "17:00" }] });
+  await assert.rejects(() => service.availability.replaceForDoctor(2, [{ dayOfWeek: 2, startTime: "09:10", endTime: "10:00" }]), { code: "VALIDATION_ERROR" });
+  await assert.rejects(() => service.availability.replaceForDoctor(2, [{ dayOfWeek: 2, startTime: "09:00", endTime: "11:00" }, { dayOfWeek: 2, startTime: "10:30", endTime: "12:00" }]), { code: "VALIDATION_ERROR" });
+});
+
+test("availability cannot be configured for a missing clinician", async () => {
+  const service = createAppointmentService({ appointments: {}, doctors: { findById: async () => null }, patients: {}, availability: { replaceForDoctor: async () => [] } });
+  await assert.rejects(() => service.availability.replaceForDoctor(99, []), { code: "NOT_FOUND" });
+});

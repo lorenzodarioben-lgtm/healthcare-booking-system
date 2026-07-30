@@ -1,4 +1,4 @@
-const { appointmentValues, positiveId } = require("../domain/validation");
+const { appointmentValues, availabilityValues, positiveId } = require("../domain/validation");
 const { appointmentCreatedEvent } = require("./appointment-events");
 const { actorFrom } = require("./audit");
 const { notFound } = require("../http/errors");
@@ -62,7 +62,9 @@ function createAppointmentService({ appointments, doctors, patients, availabilit
     availability: {
       listForDoctor: (doctorId) => availability.listForDoctor(doctorId),
       async replaceForDoctor(doctorId, slots, actor, context = {}) {
-        const replaced = await availability.replaceForDoctor(doctorId, slots);
+        const id = positiveId(doctorId);
+        if (!(await doctors.findById(id))) throw notFound("Doctor");
+        const replaced = await availability.replaceForDoctor(id, availabilityValues(slots));
         await audit.record({ action: audit.actions.availabilityReplaced, result: "success", ...actorFrom(actor), targetType: "clinician", targetId: String(doctorId), correlationId: context.correlationId });
         return replaced;
       }
