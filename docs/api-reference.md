@@ -16,6 +16,8 @@ Every response carries an `X-Request-Id`, and the same value appears as `error.r
 
 `/live` confirms that the process is running. `/ready` and `/health` also check PostgreSQL; a database failure returns `503 DATABASE_UNAVAILABLE` without driver or credential detail, and updates the database connectivity metric to `0`.
 
+Browser clients may send `Authorization`, `Content-Type`, `Idempotency-Key`, and `X-Request-Id`. CORS responses expose `X-Request-Id`, `X-Pagination`, `X-Cache`, and `Idempotency-Replayed` so a browser can show request and pagination state without inferring it from response bodies.
+
 Production requires `JWT_SECRET`; requests then use `Authorization: Bearer <token>`. Patient tokens are scoped to the patient record created at registration. Administrator tokens are created out of band with `node src/cli/create-admin.js`.
 
 ## Identity

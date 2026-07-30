@@ -12,7 +12,7 @@ function createRoutes({ appointmentService, audit, cache, directoryService, auth
   const idempotentBooking = idempotency(idempotencyStore, config.idempotency, "appointments.create");
   async function confirmDatabase() {
     try { await database.query("SELECT 1"); observability.databaseConnected.set(1); }
-    catch { observability.databaseConnected.set(0); throw new AppError({ code: "DATABASE_UNAVAILABLE", message: "Database connectivity is temporarily unavailable", status: 503 }); }
+    catch { observability.databaseConnected.set(0); throw new AppError({ code: "DATABASE_UNAVAILABLE", message: "Database connectivity is temporarily unavailable", status: 503, expose: true }); }
   }
   router.get("/live", (req, res) => res.json({ status: "alive", uptimeSeconds: process.uptime() }));
   router.get("/ready", asyncRoute(async (req, res) => { await confirmDatabase(); res.json({ status: "ready", database: "connected" }); }));

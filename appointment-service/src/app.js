@@ -22,7 +22,11 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy);
   app.use(securityHeaders());
-  app.use(cors({ origin: config.corsOrigin }));
+  app.use(cors({
+    origin: config.corsOrigin,
+    allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"],
+    exposedHeaders: ["Idempotency-Replayed", "X-Cache", "X-Pagination", "X-Request-Id"]
+  }));
   app.use(express.json({ limit: "100kb" }));
   app.use(correlationMiddleware());
   const observability = createObservability(config.logging);
