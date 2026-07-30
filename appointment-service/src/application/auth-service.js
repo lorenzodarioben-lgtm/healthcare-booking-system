@@ -30,9 +30,17 @@ function createAuthService(config = { enabled: false }, repositories = {}, sessi
       if (!config.enabled) disabled();
       if (!repositories.users || !repositories.patients) throw new AppError({ code: "ACCOUNT_STORE_UNAVAILABLE", message: "Account storage is not configured", status: 503 });
       const normalisedEmail = email.toLowerCase();
-      if (await repositories.users.findByEmail(normalisedEmail)) throw new AppError({ code: "CONFLICT", message: "An account already exists for that email", status: 409 });
-      const patient = await repositories.patients.create({ fullName, email: normalisedEmail, phone, dateOfBirth, notes: "" });
-      const user = await repositories.users.create({ email: normalisedEmail, passwordHash: await bcrypt.hash(password, 12), role: "patient", patientId: patient.id });
+      const passwordHash = await bcrypt.hash(password, 12);
+      let user;
+      if (repositories.accounts?.registerPatient) {
+        // The Postgres implementation checks the normalised email and creates the
+        // patient + user in one transaction, closing the check-then-create race.
+        user = await repositories.accounts.registerPatient({ fullName, email: normalisedEmail, phone, dateOfBirth, passwordHash });
+      } else {
+        if (await repositories.users.findByEmail(normalisedEmail)) throw new AppError({ code: "CONFLICT", message: "An account already exists for that email", status: 409 });
+        const patient = await repositories.patients.create({ fullName, email: normalisedEmail, phone, dateOfBirth, notes: "" });
+        user = await repositories.users.create({ email: normalisedEmail, passwordHash, role: "patient", patientId: patient.id });
+      }
       await audit.record({ action: audit.actions.registered, result: "success", actor: normalisedEmail, actorRole: "patient", targetType: "account", targetId: String(user.id), correlationId: context.correlationId });
       return this.issue(user);
     },

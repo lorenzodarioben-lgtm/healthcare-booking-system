@@ -2,7 +2,7 @@
 
 ## Implemented controls
 
-- **Identity:** local passwords are hashed with bcrypt; access tokens are HS256 JWTs with issuer/audience checks.
+- **Identity:** local passwords are hashed with bcrypt; access tokens are HS256 JWTs with issuer/audience checks. PostgreSQL registration serialises case-insensitive email creation and writes the patient and account records in one transaction, so a concurrent sign-up cannot leave an orphan patient record.
 - **Authorization:** patients can only list, read, update, or delete appointments whose `patientId` matches their token. Patient records, clinician writes, and availability writes require `admin`.
 - **Input handling:** Zod schemas validate route parameters, query filters, request payloads, and many public responses. PostgreSQL calls use parameterized values.
 - **Errors, browser boundaries, and logs:** error responses avoid infrastructure detail in production. Both the API and the Nginx edge emit anti-framing, MIME-sniffing, referrer, permissions, and cross-origin isolation headers; the edge also provides a restrictive content-security policy. API responses carrying private data are marked `no-store`. Structured request logs redact authorization, cookie, password, token, and secret fields.
