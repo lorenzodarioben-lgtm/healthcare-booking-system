@@ -6,6 +6,7 @@ const { pageResult } = require("./listing");
 
 function createAppointmentService({ appointments, doctors, patients, availability, dispatcher = { enabled: false, deliverPending: async () => ({ delivered: 0 }) }, audit = { actions: {}, record: async () => {} } }) {
   const auditFor = (action, actor, appointment, context) => audit.record({ action, result: "success", ...actorFrom(actor), targetType: "appointment", targetId: appointment?.id === undefined ? null : String(appointment.id), correlationId: context.correlationId });
+  const lifecycleError = (message) => { const error = new Error(message); error.statusCode = 409; error.code = "APPOINTMENT_LIFECYCLE_INVALID"; return error; };
   function assertAppointmentAccess(appointment, actor) {
     if (actor?.role === "patient" && Number(appointment.patientId) !== Number(actor.patientId)) throw notFound("Appointment");
     return appointment;
@@ -16,6 +17,9 @@ function createAppointmentService({ appointments, doctors, patients, availabilit
     if (!values.doctorId || !values.startAt || !values.endAt) {
       const error = new Error("doctorId, startAt and endAt must be supplied together"); error.statusCode = 400; error.code = "SCHEDULING_INPUT_INVALID"; throw error;
     }
+    // A terminal transition preserves the already validated appointment range;
+    // it must not be blocked because the clinician later changes availability.
+    if (values.status !== "Booked") return values;
     const start = new Date(values.startAt); const end = new Date(values.endAt);
     const minutes = (end.getTime() - start.getTime()) / 60000;
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start <= new Date() || minutes < 15 || minutes > 120 || minutes % 15 !== 0) {
@@ -37,6 +41,7 @@ function createAppointmentService({ appointments, doctors, patients, availabilit
     async create(payload, actor, context = {}) {
       // The appointment and its pending event commit together; delivery is a separate
       // best-effort pass so a broker outage cannot fail or lose a confirmed booking.
+      if (payload.doctorId && payload.status && payload.status !== "Booked") throw lifecycleError("New scheduled appointments must begin as Booked");
       const values = await schedulingValues.call(this, payload, actor);
       const created = await appointments.create(values, dispatcher.enabled ? (appointment) => appointmentCreatedEvent(appointment, context.correlationId) : null);
       if (dispatcher.enabled) await dispatcher.deliverPending().catch(() => ({ delivered: 0 }));
@@ -45,6 +50,8 @@ function createAppointmentService({ appointments, doctors, patients, availabilit
     },
     async update(id, payload, actor, context = {}) {
       const current = await this.get(id, actor);
+      if (["Cancelled", "Completed"].includes(current.status)) throw lifecycleError("Cancelled and completed appointments cannot be changed");
+      if (actor?.role === "patient" && payload.status === "Completed") throw lifecycleError("Patients cannot mark appointments as completed");
       // Read before the write: a repository may return the same object it updates.
       const previousStatus = current.status;
       const updated = await appointments.update(positiveId(id), await schedulingValues.call(this, { ...current, ...payload, id }, actor));

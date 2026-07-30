@@ -89,6 +89,8 @@ Booking example:
 
 Slots must be in the future, 15–120 minutes, in 15-minute increments, inside configured clinician availability, and free of an active overlapping appointment. Violations return `409` with `DOCTOR_UNAVAILABLE` or `APPOINTMENT_CONFLICT` where applicable.
 
+Scheduled appointments begin as `Booked`. `Cancelled` and `Completed` records are terminal and cannot be reopened or edited; patients may cancel their own bookings but cannot mark an appointment as completed. Invalid transitions return `409 APPOINTMENT_LIFECYCLE_INVALID`.
+
 `POST /appointments` accepts an optional `Idempotency-Key` request header of 8–128 characters from `A–Z a–z 0–9 _ . : -`. Anything else returns `400 IDEMPOTENCY_KEY_INVALID`. Keys are scoped to a hash of the authenticated account and to this operation, so one account can never observe or replay another's result.
 
 | Situation                                      | Response                                                         |
