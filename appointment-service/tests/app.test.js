@@ -100,8 +100,19 @@ test("composed application exposes health and readiness boundaries", async () =>
   const health = await request("/health");
   assert.equal(health.response.status, 200);
   assert.equal(health.body.appName, "Test API");
+  assert.equal(health.body.database, "connected");
+  assert.equal(health.body.redis, "disabled");
+  assert.equal(health.body.messaging, "disabled");
+  assert.deepEqual(health.body.outbox, {
+    enabled: false,
+    pending: 0,
+    failed: 0,
+  });
   const ready = await request("/ready");
-  assert.equal(ready.body.status, "ready");
+  assert.deepEqual(ready.body, {
+    status: "ready",
+    checks: { database: "connected" },
+  });
 });
 test("readiness returns a stable service-unavailable contract when the database is down", async () => {
   const app = createApp({

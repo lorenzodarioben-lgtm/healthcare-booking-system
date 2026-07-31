@@ -14,9 +14,28 @@ function createRoutes({ appointmentService, audit, cache, directoryService, auth
     try { await database.query("SELECT 1"); observability.databaseConnected.set(1); }
     catch { observability.databaseConnected.set(0); throw new AppError({ code: "DATABASE_UNAVAILABLE", message: "Database connectivity is temporarily unavailable", status: 503, expose: true }); }
   }
+  function dependencyState(status) {
+    if (!status?.enabled) return "disabled";
+    return status.connected ? "connected" : "degraded";
+  }
+  async function healthStatus() {
+    const redis = config.runtime.redis.status();
+    const messaging = config.runtime.dispatcher.status();
+    let outbox = null;
+    try { outbox = await config.runtime.dispatcher.summary(); } catch { /* Deep health stays available when an optional diagnostic query fails. */ }
+    return {
+      status: "OK",
+      appName: config.appName,
+      environment: config.environment,
+      database: "connected",
+      redis: dependencyState(redis),
+      messaging: dependencyState(messaging),
+      outbox: { enabled: config.runtime.dispatcher.enabled, pending: outbox?.pending ?? null, failed: outbox?.failed ?? null }
+    };
+  }
   router.get("/live", (req, res) => res.json({ status: "alive", uptimeSeconds: process.uptime() }));
-  router.get("/ready", asyncRoute(async (req, res) => { await confirmDatabase(); res.json({ status: "ready", database: "connected" }); }));
-  router.get("/health", asyncRoute(async (req, res) => { await confirmDatabase(); res.json({ status: "OK", appName: config.appName, environment: config.environment, database: "connected" }); }));
+  router.get("/ready", asyncRoute(async (req, res) => { await confirmDatabase(); res.json({ status: "ready", checks: { database: "connected" } }); }));
+  router.get("/health", asyncRoute(async (req, res) => { await confirmDatabase(); res.json(await healthStatus()); }));
   router.get("/metrics", asyncRoute(async (req, res) => { res.set("Content-Type", observability.contentType); res.send(await observability.metrics()); }));
   router.get("/auth/status", (req, res) => res.json(authService.status()));
   router.post("/auth/login", rateLimit.middleware("login"), validationMiddleware(loginRequestSchema, "body"), asyncRoute(async (req, res) => sendValidated(res, loginResponseSchema, await authService.login(req.validated.body, { correlationId: req.correlationId }))));
