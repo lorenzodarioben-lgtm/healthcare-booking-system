@@ -88,6 +88,7 @@ Three properties are worth knowing before reading the code:
 - [Deployment guide](docs/deployment.md)
 - [Security model and limits](docs/security.md)
 - [Verification](docs/verification.md)
+- [Reliability and safety contract](docs/reliability-and-safety.md)
 - [Troubleshooting runbook](docs/runbook.md)
 - [Backup and restore](docs/backup-restore.md)
 - [Load testing](load-tests/README.md)
