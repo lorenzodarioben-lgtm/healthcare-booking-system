@@ -42,6 +42,8 @@ services:
   notification-service:
     build:
       context: ./notification-service
+    init: true
+    restart: unless-stopped
     environment:
       PORT: 4000
       ENV: ${ENV:-development}
@@ -70,6 +72,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+        reservations:
+          cpus: "0.05"
+          memory: 64M
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -77,6 +88,8 @@ services:
   appointment-service:
     build:
       context: ./appointment-service
+    init: true
+    restart: unless-stopped
     environment:
       APP_NAME: ${APP_NAME:-Appointment Service}
       ENV: ${ENV:-development}
@@ -125,15 +138,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 20s
     deploy:
       resources:
         limits:
           cpus: "0.50"
           memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 128M
 
   frontend:
     build:
       context: ./frontend
+    init: true
+    restart: unless-stopped
     depends_on:
       - appointment-service
     ports:
@@ -150,11 +169,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 10s
     deploy:
       resources:
         limits:
           cpus: "0.25"
           memory: 128M
+        reservations:
+          cpus: "0.025"
+          memory: 32M
 
 volumes:
   postgres-data:

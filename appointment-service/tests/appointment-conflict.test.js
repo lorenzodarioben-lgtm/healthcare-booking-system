@@ -87,10 +87,41 @@ test("an overlap rejected by the database returns the same conflict contract wit
   assert.equal(JSON.stringify(body).includes("appointments_clinician_no_overlap"), false);
 });
 
+test("a malformed schedule rejected by the database has a stable validation contract", async () => {
+  const checkViolation = Object.assign(new Error('new row for relation "appointments" violates check constraint "appointments_scheduled_range_consistent"'), { code: "23514", table: "appointments", constraint: "appointments_scheduled_range_consistent" });
+  const app = createApp({
+    config: { appName: "Schedule consistency test", environment: "production" },
+    repositories: {
+      appointments: { create: async () => { throw checkViolation; }, hasConflict: async () => false },
+      doctors: { findById: async () => ({ id: 2, fullName: "Dr Lin", specialty: "Cardiology" }) },
+      patients: { findById: async () => ({ id: 3, fullName: "Morgan Shaw" }) },
+      availability: { listForDoctor: async () => [{ dayOfWeek: 1, startTime: "09:00", endTime: "17:00" }] }
+    },
+    database: { query: async () => ({}) }
+  });
+  const server = await new Promise((resolve) => { const listener = app.listen(0, "127.0.0.1", () => resolve(listener)); });
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/appointments`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(scheduledValues) });
+  const body = await response.json();
+  await new Promise((resolve) => server.close(resolve));
+
+  assert.equal(response.status, 400);
+  assert.equal(body.error.code, "SCHEDULING_INPUT_INVALID");
+  assert.equal(body.error.message, "A scheduled appointment must include a valid time range");
+  assert.equal(JSON.stringify(body).includes("appointments_scheduled_range_consistent"), false);
+});
+
 test("the migration installs an overlap exclusion constraint scoped to active bookings", () => {
   const sql = fs.readFileSync(path.join(__dirname, "../src/data/migrations/004_appointment_conflict_guard.sql"), "utf8");
   assert.match(sql, /CREATE EXTENSION IF NOT EXISTS btree_gist/);
   assert.match(sql, /EXCLUDE USING gist/);
   assert.match(sql, /tstzrange\(start_at, end_at, '\[\)'\) WITH &&/);
   assert.match(sql, /status <> 'Cancelled'/);
+});
+
+test("the schedule consistency migration protects direct writes without blocking legacy rows", () => {
+  const sql = fs.readFileSync(path.join(__dirname, "../src/data/migrations/011_appointment_schedule_consistency.sql"), "utf8");
+  assert.match(sql, /appointments_scheduled_range_consistent/);
+  assert.match(sql, /doctor_id IS NULL AND start_at IS NULL AND end_at IS NULL/);
+  assert.match(sql, /doctor_id IS NOT NULL AND start_at IS NOT NULL AND end_at IS NOT NULL AND start_at < end_at/);
+  assert.match(sql, /NOT VALID/);
 });
