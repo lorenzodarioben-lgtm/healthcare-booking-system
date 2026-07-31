@@ -110,15 +110,15 @@ Overlap protection is enforced by the database, not only by the pre-check. Creat
 
 ## Administrator operations
 
-| Method | Path                                  | Access        | Purpose                                      |
-| ------ | ------------------------------------- | ------------- | -------------------------------------------- |
+| Method | Path                                  | Access        | Purpose                                                                                                        |
+| ------ | ------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/patients`                           | Administrator | List patient records; supports bounded `page`, `pageSize`, `q`, and `sort`, with pagination in `X-Pagination`. |
-| `GET`  | `/patients/:id`                       | Administrator | Read a patient record.                       |
-| `POST` | `/patients`                           | Administrator | Create a patient record without credentials. |
-| `GET`  | `/stats`                              | Public        | Return appointment counts by status.         |
-| `GET`  | `/health`, `/ready`, `/live`          | Public        | Health probes.                               |
-| `GET`  | `/cache/status`, `/rate-limit/status` | Public        | Low-sensitivity integration status.          |
-| `GET`  | `/metrics`                            | Public        | Prometheus-format metrics.                   |
+| `GET`  | `/patients/:id`                       | Administrator | Read a patient record.                                                                                         |
+| `POST` | `/patients`                           | Administrator | Create a patient record without credentials.                                                                   |
+| `GET`  | `/stats`                              | Public        | Return appointment counts by status.                                                                           |
+| `GET`  | `/health`, `/ready`, `/live`          | Public        | Health probes.                                                                                                 |
+| `GET`  | `/cache/status`, `/rate-limit/status` | Public        | Low-sensitivity integration status.                                                                            |
+| `GET`  | `/metrics`                            | Public        | Prometheus-format metrics.                                                                                     |
 
 The UI keeps administration at `/admin.html` and API role checks prevent a patient token from reading `/patients` or changing clinicians/availability. Do not infer authorization solely from this browser separation.
 
