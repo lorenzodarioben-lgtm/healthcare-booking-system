@@ -27,6 +27,26 @@ function mapError(error) {
   return new AppError({ code: "INTERNAL_ERROR", message: "An unexpected error occurred", status: 500, cause: error });
 }
 
+function errorLogFields(mapped, req) {
+  return {
+    event: "http_request_failed",
+    requestId: req.requestId || null,
+    correlationId: req.correlationId || null,
+    method: req.method,
+    route: req.route?.path || "unmatched",
+    statusCode: mapped.status,
+    errorCode: mapped.code
+  };
+}
+
+function writeErrorLog(logger, mapped, req) {
+  if (!logger) return;
+  const fields = errorLogFields(mapped, req);
+  const message = "HTTP request failed";
+  if (mapped.status >= 500) logger.error(fields, message);
+  else logger.warn(fields, message);
+}
+
 function errorHandler(error, req, res, next) {
   const mapped = mapError(error);
   const isProduction = req.app.locals.environment === "production";
@@ -36,10 +56,13 @@ function errorHandler(error, req, res, next) {
   if (audit && mapped.status === 403) {
     audit.record({ action: audit.actions.authorizationDenied, result: "denied", actor: req.auth?.sub || null, actorRole: req.auth?.role, targetType: "route", targetId: req.route?.path || null, correlationId: req.correlationId }).catch(() => {});
   }
+  // Never pass the original error, request, body, headers, or validation fields to
+  // the logger: any of those can carry credentials or patient information.
+  writeErrorLog(req.app.locals.logger, mapped, req);
   const contract = { error: { code: mapped.code, message: mapped.expose ? mapped.message : "An unexpected error occurred", requestId: req.requestId } };
   if (mapped.fields) contract.error.fields = mapped.fields;
   if (!isProduction && !mapped.expose) contract.error.detail = error.message;
   return res.status(mapped.status).json(contract);
 }
 
-module.exports = { AppError, errorHandler, notFound };
+module.exports = { AppError, errorHandler, errorLogFields, notFound, writeErrorLog };

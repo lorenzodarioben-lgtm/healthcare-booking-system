@@ -30,6 +30,7 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   app.use(express.json({ limit: "100kb" }));
   app.use(correlationMiddleware());
   const observability = createObservability(config.logging);
+  app.locals.logger = observability.logger;
   app.use(observability.requestLogger);
   app.use(observability.metricMiddleware);
   const publisher = createEventPublisher(config.rabbitmq);
