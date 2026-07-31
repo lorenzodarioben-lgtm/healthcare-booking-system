@@ -18,6 +18,7 @@ function mapError(error) {
   if (error.type === "entity.parse.failed") return new AppError({ code: "BAD_JSON", message: "Request body must be valid JSON", status: 400 });
   if (error.code === "23505") return new AppError({ code: "CONFLICT", message: "A record with that value already exists", status: 409 });
   if (error.code === "23503") return new AppError({ code: "REFERENCE_CONSTRAINT", message: "The referenced resource does not exist", status: 409 });
+  if (error.code === "23514" && error.constraint === "appointments_scheduled_range_consistent") return new AppError({ code: "SCHEDULING_INPUT_INVALID", message: "A scheduled appointment must include a valid time range", status: 400 });
   // 23P01 is the appointment overlap exclusion constraint. It is reported with the
   // same contract as the application-level check so racing clients cannot tell the
   // two apart, and no constraint or table detail reaches the response.
