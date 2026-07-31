@@ -16,6 +16,7 @@ spec:
         app: notification-service
         component: notification
     spec:
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -26,6 +27,13 @@ spec:
           imagePullPolicy: Never
           ports:
             - containerPort: 4000
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 4000
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
           env:
             - name: ENV
               valueFrom:
