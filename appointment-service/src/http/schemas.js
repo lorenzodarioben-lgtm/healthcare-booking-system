@@ -77,6 +77,7 @@ const availabilitySlotSchema = z
     endTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
   })
   .strict();
+const APPOINTMENT_MAX_RANGE_DAYS = 366;
 const appointmentListQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).default(1),
@@ -87,8 +88,31 @@ const appointmentListQuerySchema = z
     sort: z
       .enum(["scheduledAtAsc", "scheduledAtDesc"])
       .default("scheduledAtAsc"),
+    from: dateTimeSchema.optional(),
+    to: dateTimeSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((query, context) => {
+    if (query.from && query.to && new Date(query.from) >= new Date(query.to)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "from must be earlier than to",
+        path: ["from"],
+      });
+    }
+    if (
+      query.from &&
+      query.to &&
+      new Date(query.to) - new Date(query.from) >
+        APPOINTMENT_MAX_RANGE_DAYS * 86400000
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `from and to must span at most ${APPOINTMENT_MAX_RANGE_DAYS} days`,
+        path: ["to"],
+      });
+    }
+  });
 const doctorListQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).default(1),

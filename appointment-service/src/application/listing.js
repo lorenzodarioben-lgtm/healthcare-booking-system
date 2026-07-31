@@ -6,6 +6,10 @@ function pageResult(rows, query, options = {}) {
   if (query.status) filtered = filtered.filter((row) => row.status === query.status);
   if (query.specialty) filtered = filtered.filter((row) => row.specialty === query.specialty);
   if (query.doctorId) filtered = filtered.filter((row) => row.doctorId === query.doctorId || row.id === query.doctorId);
+  // A half-open interval makes adjacent windows compose without returning the
+  // same appointment twice: from is inclusive, while to is exclusive.
+  if (query.from) filtered = filtered.filter((row) => Date.parse(row.startAt || row.date) >= Date.parse(query.from));
+  if (query.to) filtered = filtered.filter((row) => Date.parse(row.startAt || row.date) < Date.parse(query.to));
   if (q) filtered = filtered.filter((row) => options.searchFields.some((field) => String(row[field] || "").toLocaleLowerCase().includes(q)));
   const sortField = options.sortFields[query.sort] || options.defaultSort;
   const direction = query.sort === "scheduledAtDesc" || query.sort === "nameDesc" ? -1 : 1;
