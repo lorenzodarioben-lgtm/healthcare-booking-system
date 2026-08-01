@@ -1,64 +1,324 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#146b63">
-  <title>Harbour Health | Your care</title>
-  <style>
-    :root { --ink: oklch(25% .035 210); --muted: oklch(46% .025 210); --line: oklch(88% .015 210); --canvas: oklch(97% .01 210); --surface: oklch(100% 0 0); --rail: oklch(22% .035 205); --brand: oklch(45% .10 175); --brand-dark: oklch(34% .08 175); --brand-soft: oklch(93% .035 175); --success: oklch(43% .11 150); --success-soft: oklch(94% .04 150); --warning: oklch(52% .13 75); --warning-soft: oklch(95% .05 75); --danger: oklch(46% .15 28); --danger-soft: oklch(95% .03 28); --focus: oklch(54% .15 235); --radius: 12px; --shadow: 0 4px 8px oklch(20% .02 210 / .08); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    * { box-sizing: border-box; } body { margin: 0; background: var(--canvas); color: var(--ink); line-height: 1.5; } button, input, select, textarea { font: inherit; } button { cursor: pointer; } button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; } .shell { min-height: 100vh; display: grid; grid-template-columns: 15.5rem 1fr; } .rail { background: var(--rail); color: #fff; padding: 1.4rem 1rem; display: flex; flex-direction: column; gap: 2rem; } .brand { display: flex; align-items: center; gap: .7rem; font-weight: 750; letter-spacing: -.02em; } .brand-mark { width: 2rem; height: 2rem; border: 2px solid #fff; display: grid; place-items: center; border-radius: 8px; font-size: 1.15rem; } .brand small { display: block; color: oklch(80% .03 190); font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; } nav { display: grid; gap: .25rem; } nav a { color: oklch(88% .018 205); display: flex; gap: .65rem; text-decoration: none; border-radius: 8px; padding: .62rem .7rem; font-size: .92rem; } nav a:hover, nav a[aria-current="page"] { color: #fff; background: oklch(33% .04 205); } .rail-foot { margin-top: auto; color: oklch(75% .02 205); font-size: .78rem; } main { min-width: 0; padding: 1.4rem clamp(1rem, 3vw, 3rem) 3rem; } .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: 1.1rem; } .topbar p { margin: 0; color: var(--muted); font-size: .88rem; } h1, h2, h3 { letter-spacing: -.025em; text-wrap: balance; } h1 { margin: .1rem 0; font-size: 1.6rem; } h2 { font-size: 1.12rem; margin: 0; } h3 { font-size: 1rem; margin: 0; } .user-menu { display: flex; gap: .65rem; align-items: center; } .avatar { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-dark); font-weight: 750; } .content { width: min(100%, 75rem); margin: 1.8rem auto 0; } .welcome { display: flex; justify-content: space-between; gap: 2rem; align-items: end; margin-bottom: 1.5rem; } .welcome p { max-width: 62ch; color: var(--muted); margin: .4rem 0 0; } .eyebrow { color: var(--brand-dark); font-size: .8rem; font-weight: 750; } .grid { display: grid; gap: 1rem; } .dashboard-grid { grid-template-columns: minmax(0, 1.55fr) minmax(17rem, .85fr); } .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; } .panel-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; margin-bottom: 1rem; } .panel-head p { color: var(--muted); margin: .25rem 0 0; font-size: .88rem; } .appointment { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .9rem; border-top: 1px solid var(--line); padding: 1rem 0; } .appointment:first-of-type { border-top: 0; padding-top: 0; } .date-tile { width: 3.35rem; text-align: center; background: var(--brand-soft); color: var(--brand-dark); border-radius: 8px; padding: .35rem; font-weight: 800; line-height: 1.1; } .date-tile span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; } .appointment p { margin: .12rem 0 0; color: var(--muted); font-size: .86rem; } .status { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .26rem .55rem; font-size: .75rem; font-weight: 750; white-space: nowrap; } .status::before { content: ""; width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; } .booked { color: var(--success); background: var(--success-soft); } .cancelled { color: var(--danger); background: var(--danger-soft); } .completed { color: var(--muted); background: var(--canvas); } .action-list { display: grid; gap: .65rem; } .action-link { display: flex; justify-content: space-between; align-items: center; gap: 1rem; text-align: left; width: 100%; border: 1px solid var(--line); color: var(--ink); background: var(--surface); border-radius: 9px; padding: .8rem; } .action-link:hover { border-color: var(--brand); background: var(--brand-soft); } .action-link span { color: var(--muted); font-size: .82rem; display: block; } .section { margin-top: 1.5rem; scroll-margin-top: 1rem; } .doctor-grid { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); } .doctor { display: flex; flex-direction: column; gap: .75rem; min-height: 12rem; } .doctor-top { display: flex; gap: .7rem; align-items: center; } .doctor p { color: var(--muted); font-size: .87rem; margin: 0; } .doctor footer { margin-top: auto; display: flex; justify-content: space-between; align-items: center; } .tag { font-size: .75rem; background: var(--canvas); padding: .25rem .45rem; border-radius: 6px; color: var(--muted); } .button { border: 1px solid transparent; border-radius: 8px; min-height: 2.5rem; padding: .55rem .85rem; font-weight: 720; } .primary { background: var(--brand); color: #fff; } .primary:hover { background: var(--brand-dark); } .secondary { color: var(--brand-dark); background: var(--surface); border-color: var(--brand); } .quiet { background: transparent; color: var(--muted); } .danger { color: var(--danger); background: transparent; border-color: var(--danger); } .button:disabled { background: oklch(88% .01 210); color: oklch(55% .01 210); border-color: transparent; cursor: not-allowed; } .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; } label { display: grid; gap: .4rem; font-size: .86rem; font-weight: 700; } input, select, textarea { width: 100%; background: var(--surface); border: 1px solid oklch(68% .02 210); border-radius: 8px; color: var(--ink); min-height: 2.6rem; padding: .55rem .65rem; } textarea { min-height: 5rem; resize: vertical; } .span-two { grid-column: span 2; } .form-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.1rem; } .notice { border-radius: 8px; padding: .75rem .9rem; margin: 1rem 0; font-size: .88rem; } .notice[hidden] { display: none; } .notice.info { background: var(--brand-soft); color: var(--brand-dark); } .notice.error { background: var(--danger-soft); color: oklch(33% .11 28); } .notice.success { background: var(--success-soft); color: oklch(30% .08 150); } .empty { color: var(--muted); padding: 1.5rem 0; text-align: center; } .auth-screen { width: min(100%, 33rem); margin: 7vh auto; } .auth-screen .panel { padding: clamp(1.25rem, 4vw, 2.25rem); } .auth-tabs { display: flex; border-bottom: 1px solid var(--line); margin-bottom: 1.3rem; } .auth-tabs button { border: 0; background: transparent; padding: .65rem .9rem; color: var(--muted); font-weight: 700; border-bottom: 3px solid transparent; } .auth-tabs button[aria-selected="true"] { color: var(--brand-dark); border-bottom-color: var(--brand); } .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; } @media (max-width: 760px) { .shell { display: block; } .rail { padding: .75rem 1rem; gap: .75rem; } .rail nav { grid-template-columns: repeat(3, 1fr); overflow-x: auto; } .rail nav a { justify-content: center; white-space: nowrap; } .rail-foot { display: none; } main { padding-top: 1rem; } .dashboard-grid { grid-template-columns: 1fr; } .welcome, .topbar { align-items: start; flex-direction: column; } .form-grid { grid-template-columns: 1fr; } .span-two { grid-column: span 1; } } @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
-  </style>
-</head>
-<body>
-  <section id="auth-view" class="auth-screen" aria-labelledby="auth-title">
-    <div class="panel">
-      <div class="brand" style="color:var(--ink);margin-bottom:1.5rem"><span class="brand-mark" style="border-color:var(--brand);color:var(--brand)">+</span><span>Harbour Health<small style="color:var(--muted)">care portal</small></span></div>
-      <p class="eyebrow">Your care, in one clear place</p><h1 id="auth-title">Sign in to manage your health appointments.</h1>
-      <div class="auth-tabs" role="tablist" aria-label="Account actions"><button id="sign-in-tab" role="tab" aria-selected="true" aria-controls="sign-in-form">Sign in</button><button id="register-tab" role="tab" aria-selected="false" aria-controls="register-form">Create account</button></div>
-      <div id="auth-notice" class="notice" role="status" aria-live="polite" hidden></div>
-      <form id="sign-in-form" aria-labelledby="sign-in-tab"><label>Email address<input id="login-email" name="email" type="email" autocomplete="email" required></label><label style="margin-top:1rem">Password<input id="login-password" name="password" type="password" autocomplete="current-password" minlength="12" required></label><div class="form-actions"><button class="button primary" type="submit">Sign in securely</button></div></form>
-      <form id="register-form" hidden aria-labelledby="register-tab"><div class="form-grid"><label>Full name<input name="fullName" autocomplete="name" required minlength="2"></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Phone number<input name="phone" type="tel" autocomplete="tel"></label><label>Date of birth<input name="dateOfBirth" type="date"></label><label class="span-two">Create a password<input name="password" type="password" autocomplete="new-password" minlength="12" required aria-describedby="password-help"><span id="password-help" style="font-weight:400;color:var(--muted)">Use a unique passphrase of at least 12 characters. Avoid common words or six repeated characters.</span></label></div><div class="form-actions"><button class="button primary" type="submit">Create patient account</button></div></form>
-    </div>
-  </section>
-  <div id="app-view" class="shell" hidden>
-    <aside class="rail"><div class="brand"><span class="brand-mark">+</span><span>Harbour Health<small>care portal</small></span></div><nav aria-label="Patient navigation"><a href="#overview" aria-current="page">Overview</a><a href="#find-care">Find a doctor</a><a href="#book">Book appointment</a><a href="#appointments">Appointment history</a></nav><p class="rail-foot">Patient workspace<br>Administrative tools are kept separate.</p></aside>
-    <main><header class="topbar"><div><p>Patient workspace</p><h1 id="page-title">Your care</h1></div><div class="user-menu"><span id="patient-name">Patient</span><span class="avatar" id="avatar" aria-hidden="true">P</span><button class="button quiet" id="sign-out" type="button">Sign out</button></div></header>
-      <div class="content"><div id="app-notice" class="notice" role="status" aria-live="polite" hidden></div>
-        <section id="overview" class="welcome" aria-labelledby="overview-title"><div><p class="eyebrow">Welcome back</p><h2 id="overview-title" style="font-size:1.5rem">Plan your next step in care.</h2><p>Review confirmed visits, find a clinician, or make a change without calling the clinic.</p></div><button class="button primary" type="button" data-scroll="book">Book an appointment</button></section>
-        <div class="grid dashboard-grid"><section class="panel" aria-labelledby="upcoming-title"><div class="panel-head"><div><h2 id="upcoming-title">Upcoming appointments</h2><p>Confirmed care plans and scheduled times.</p></div><button class="button secondary" type="button" data-scroll="appointments">View history</button></div><div id="upcoming-list" aria-live="polite"><p class="empty">Loading appointments…</p></div></section><aside class="panel" aria-labelledby="quick-title"><div class="panel-head"><div><h2 id="quick-title">What would you like to do?</h2><p>Choose a care task.</p></div></div><div class="action-list"><button class="action-link" type="button" data-scroll="find-care"><span><strong>Find a doctor</strong><span>Browse specialties and clinics</span></span><b aria-hidden="true">→</b></button><button class="action-link" type="button" data-scroll="book"><span><strong>Schedule a visit</strong><span>See available appointment times</span></span><b aria-hidden="true">→</b></button><button class="action-link" type="button" data-scroll="appointments"><span><strong>Manage a booking</strong><span>Reschedule or cancel a visit</span></span><b aria-hidden="true">→</b></button></div></aside></div>
-        <section id="find-care" class="section" aria-labelledby="doctors-title"><div class="panel-head"><div><h2 id="doctors-title">Find the right clinician</h2><p>Explore clinic locations and specialties before choosing a time.</p></div><label style="width:min(100%,18rem)">Search clinicians<input id="doctor-search" type="search" placeholder="Name, specialty or clinic"></label></div><div id="doctor-list" class="grid doctor-grid" aria-live="polite"><p class="empty">Loading clinicians…</p></div></section>
-        <section id="book" class="section panel" aria-labelledby="book-title"><div class="panel-head"><div><h2 id="book-title">Book an appointment</h2><p>Select a doctor, then choose a time within their published availability.</p></div></div><form id="booking-form"><div class="form-grid"><label>Doctor<select id="doctor-select" name="doctorId" required><option value="">Choose a clinician</option></select></label><label>Appointment date<input id="booking-date" name="bookingDate" type="date" required></label><label>Start time<select id="start-time" name="startTime" required><option value="">Select a doctor and date</option></select></label><label>Duration<select id="duration" name="duration"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label><label class="span-two">Reason for visit (optional)<textarea id="notes" name="notes" maxlength="2000" placeholder="Share only the information needed to help the clinic prepare."></textarea></label></div><div class="form-actions"><button id="book-button" class="button primary" type="submit">Request appointment</button><span id="availability-help" style="color:var(--muted);font-size:.85rem" aria-live="polite"></span></div></form></section>
-        <section id="appointments" class="section panel" aria-labelledby="history-title"><div class="panel-head"><div><h2 id="history-title">Appointment history</h2><p>Manage future visits and keep a clear record of past care.</p></div><button id="refresh-appointments" class="button secondary" type="button">Refresh</button></div><div id="history-list" aria-live="polite"><p class="empty">Loading appointment history…</p></div></section>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#146b63" />
+    <title>Harbour Health | Your care</title>
+    <link rel="stylesheet" href="/patient.css" />
+  </head>
+  <body>
+    <section id="auth-view" class="auth-screen" aria-labelledby="auth-title">
+      <div class="panel">
+        <div class="brand auth-brand">
+          <span class="brand-mark">+</span
+          ><span>Harbour Health<small>care portal</small></span>
+        </div>
+        <p class="eyebrow">Your care, in one clear place</p>
+        <h1 id="auth-title">Sign in to manage your health appointments.</h1>
+        <div class="auth-tabs" role="tablist" aria-label="Account actions">
+          <button
+            id="sign-in-tab"
+            role="tab"
+            aria-selected="true"
+            aria-controls="sign-in-form"
+          >
+            Sign in</button
+          ><button
+            id="register-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="register-form"
+          >
+            Create account
+          </button>
+        </div>
+        <div
+          id="auth-notice"
+          class="notice"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <form id="sign-in-form" aria-labelledby="sign-in-tab">
+          <label
+            >Email address<input
+              id="login-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required /></label
+          ><label class="field-spaced"
+            >Password<input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              minlength="12"
+              required
+          /></label>
+          <div class="form-actions">
+            <button class="button primary" type="submit">
+              Sign in securely
+            </button>
+          </div>
+        </form>
+        <form id="register-form" hidden aria-labelledby="register-tab">
+          <div class="form-grid">
+            <label
+              >Full name<input
+                name="fullName"
+                autocomplete="name"
+                required
+                minlength="2" /></label
+            ><label
+              >Email address<input
+                name="email"
+                type="email"
+                autocomplete="email"
+                required /></label
+            ><label
+              >Phone number<input
+                name="phone"
+                type="tel"
+                autocomplete="tel" /></label
+            ><label>Date of birth<input name="dateOfBirth" type="date" /></label
+            ><label class="span-two"
+              >Create a password<input
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                minlength="12"
+                required
+                aria-describedby="password-help"
+              /><span id="password-help" class="password-help"
+                >Use a unique passphrase of at least 12 characters. Avoid common
+                words or six repeated characters.</span
+              ></label
+            >
+          </div>
+          <div class="form-actions">
+            <button class="button primary" type="submit">
+              Create patient account
+            </button>
+          </div>
+        </form>
       </div>
-    </main>
-  </div>
-  <script>
-    const state = { token: sessionStorage.getItem("healthcare-token"), profile: JSON.parse(sessionStorage.getItem("healthcare-profile") || "null"), doctors: [], appointments: [], selectedDoctor: null };
-    const $ = (selector) => document.querySelector(selector); const apiBase = location.hostname === "localhost" ? "http://localhost:30007" : "/api";
-    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
-    function notice(target, message, tone = "info") { target.textContent = message; target.className = `notice ${tone}`; target.hidden = !message; }
-    async function api(path, options = {}) { const response = await fetch(`${apiBase}${path}`, { ...options, headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}), ...(options.headers || {}) } }); const body = response.status === 204 ? null : await response.json().catch(() => null); if (!response.ok) throw new Error(body?.error?.message || "The request could not be completed."); return body; }
-    function initials(value = "Patient") { return value.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase(); }
-    function showApp() { $("#auth-view").hidden = true; $("#app-view").hidden = false; $("#patient-name").textContent = state.profile.fullName; $("#avatar").textContent = initials(state.profile.fullName); loadDashboard(); }
-    function showAuth() { $("#app-view").hidden = true; $("#auth-view").hidden = false; }
-    function setAuth(token, profile) { state.token = token; state.profile = profile; sessionStorage.setItem("healthcare-token", token); sessionStorage.setItem("healthcare-profile", JSON.stringify(profile)); showApp(); }
-    function switchAuth(mode) { const signingIn = mode === "sign-in"; $("#sign-in-form").hidden = !signingIn; $("#register-form").hidden = signingIn; $("#sign-in-tab").setAttribute("aria-selected", String(signingIn)); $("#register-tab").setAttribute("aria-selected", String(!signingIn)); notice($("#auth-notice"), ""); }
-    $("#sign-in-tab").onclick = () => switchAuth("sign-in"); $("#register-tab").onclick = () => switchAuth("register");
-    $("#sign-in-form").addEventListener("submit", async (event) => { event.preventDefault(); try { const result = await api("/auth/login", { method: "POST", body: JSON.stringify({ email: $("#login-email").value, password: $("#login-password").value }) }); if (result.user.role !== "patient") { notice($("#auth-notice"), "This account belongs to the separate administrator workspace.", "error"); return; } setAuth(result.token, { fullName: result.user.email.split("@")[0], email: result.user.email }); } catch (error) { notice($("#auth-notice"), error.message, "error"); } });
-    $("#register-form").addEventListener("submit", async (event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const profile = Object.fromEntries(form.entries()); try { const result = await api("/auth/register", { method: "POST", body: JSON.stringify(profile) }); setAuth(result.token, profile); notice($("#app-notice"), "Your patient account is ready. You can now book care.", "success"); } catch (error) { notice($("#auth-notice"), error.message, "error"); } });
-    async function loadDashboard() { await Promise.all([loadDoctors(), loadAppointments()]).catch((error) => notice($("#app-notice"), error.message, "error")); }
-    async function loadDoctors() { const doctors = await api("/doctors?pageSize=100&sort=nameAsc"); state.doctors = doctors; renderDoctors(); const select = $("#doctor-select"); select.innerHTML = '<option value="">Choose a clinician</option>'; doctors.forEach((doctor) => { const option = new Option(`${doctor.fullName} — ${doctor.specialty}`, doctor.id); option.dataset.specialty = doctor.specialty; select.add(option); }); }
-    function renderDoctors() { const search = $("#doctor-search").value.toLowerCase(); const doctors = state.doctors.filter((doctor) => `${doctor.fullName} ${doctor.specialty} ${doctor.location}`.toLowerCase().includes(search)); $("#doctor-list").innerHTML = doctors.length ? doctors.map((doctor) => `<article class="panel doctor"><div class="doctor-top"><span class="avatar" aria-hidden="true">${escapeHtml(initials(doctor.fullName))}</span><div><h3>${escapeHtml(doctor.fullName)}</h3><p>${escapeHtml(doctor.specialty)}</p></div></div><p>${escapeHtml(doctor.location)}</p><footer><span class="tag">${escapeHtml(doctor.availableDays.join(", ") || "Availability shown when booking")}</span><button class="button secondary" data-doctor="${Number(doctor.id)}" type="button">Choose</button></footer></article>`).join("") : '<p class="empty">No clinicians match that search.</p>'; document.querySelectorAll("[data-doctor]").forEach((button) => button.onclick = () => { $("#doctor-select").value = button.dataset.doctor; $("#doctor-select").dispatchEvent(new Event("change")); $("#book").scrollIntoView({ behavior: "smooth" }); }); }
-    $("#doctor-search").addEventListener("input", renderDoctors);
-    $("#doctor-select").addEventListener("change", async () => { const id = Number($("#doctor-select").value); state.selectedDoctor = state.doctors.find((doctor) => doctor.id === id); $("#start-time").innerHTML = '<option value="">Choose a date first</option>'; $("#availability-help").textContent = state.selectedDoctor ? `Availability is published for ${state.selectedDoctor.fullName}.` : ""; });
-    $("#booking-date").addEventListener("change", async () => { if (!state.selectedDoctor) return; try { const slots = await api(`/doctors/${state.selectedDoctor.id}/availability`); const day = new Date(`${$("#booking-date").value}T12:00:00`).getDay(); const matching = slots.filter((slot) => slot.dayOfWeek === day); const select = $("#start-time"); select.innerHTML = matching.length ? matching.map((slot) => `<option value="${slot.startTime.slice(0,5)}">${slot.startTime.slice(0,5)} – ${slot.endTime.slice(0,5)}</option>`).join("") : '<option value="">No published availability on this day</option>'; $("#availability-help").textContent = matching.length ? "Choose a start time within the displayed window." : "No availability is published for this day."; } catch (error) { $("#availability-help").textContent = error.message; } });
-    $("#booking-form").addEventListener("submit", async (event) => { event.preventDefault(); if (!state.selectedDoctor) return notice($("#app-notice"), "Choose a doctor before requesting an appointment.", "error"); const date = $("#booking-date").value; const time = $("#start-time").value; const startAt = new Date(`${date}T${time}:00`).toISOString(); const endAt = new Date(new Date(startAt).getTime() + Number($("#duration").value) * 60000).toISOString(); try { await api("/appointments", { method: "POST", body: JSON.stringify({ patientName: state.profile.fullName, specialist: state.selectedDoctor.specialty, date: startAt, doctorId: state.selectedDoctor.id, startAt, endAt, notes: $("#notes").value }) }); event.currentTarget.reset(); $("#availability-help").textContent = ""; notice($("#app-notice"), "Your appointment request has been recorded.", "success"); loadAppointments(); } catch (error) { notice($("#app-notice"), error.message, "error"); } });
-    async function loadAppointments() { const result = await api("/appointments?pageSize=100&sort=scheduledAtAsc"); state.appointments = result.filter((appointment) => !state.profile?.fullName || appointment.patientName === state.profile.fullName); renderAppointments(); }
-    function appointmentMarkup(appointment, history = false) { const date = new Date(appointment.startAt || appointment.date); const status = String(appointment.status || "Booked").toLowerCase(); return `<article class="appointment"><time class="date-tile" datetime="${date.toISOString()}"><span>${date.toLocaleString(undefined,{month:"short"})}</span>${date.getDate()}</time><div><strong>${escapeHtml(appointment.specialist)}</strong><p>${date.toLocaleString(undefined,{weekday:"long",hour:"numeric",minute:"2-digit"})}${appointment.notes ? ` · ${escapeHtml(appointment.notes)}` : ""}</p></div><div>${history ? `<button class="button danger" data-cancel="${Number(appointment.id)}" type="button">Cancel</button>` : `<span class="status ${escapeHtml(status)}">${escapeHtml(appointment.status)}</span>`}</div></article>`; }
-    function renderAppointments() { const active = state.appointments.filter((item) => item.status === "Booked"); $("#upcoming-list").innerHTML = active.length ? active.slice(0, 3).map((item) => appointmentMarkup(item)).join("") : '<p class="empty">No upcoming appointments. Choose a clinician to get started.</p>'; $("#history-list").innerHTML = state.appointments.length ? state.appointments.map((item) => appointmentMarkup(item, item.status === "Booked")).join("") : '<p class="empty">Your appointment history will appear here.</p>'; document.querySelectorAll("[data-cancel]").forEach((button) => button.onclick = () => cancelAppointment(button.dataset.cancel)); }
-    async function cancelAppointment(id) { const appointment = state.appointments.find((item) => String(item.id) === String(id)); if (!appointment || !confirm("Cancel this appointment?")) return; try { await api(`/appointments/${id}`, { method: "PUT", body: JSON.stringify({ ...appointment, status: "Cancelled", date: appointment.startAt || appointment.date }) }); notice($("#app-notice"), "The appointment was cancelled.", "success"); loadAppointments(); } catch (error) { notice($("#app-notice"), error.message, "error"); } }
-    document.querySelectorAll("[data-scroll]").forEach((button) => button.onclick = () => document.getElementById(button.dataset.scroll).scrollIntoView({ behavior: "smooth" })); $("#refresh-appointments").onclick = loadAppointments; $("#sign-out").onclick = () => { sessionStorage.clear(); state.token = null; state.profile = null; showAuth(); }; if (state.token && state.profile) showApp();
-  </script>
-</body>
+    </section>
+    <div id="app-view" class="shell" hidden>
+      <aside class="rail">
+        <div class="brand">
+          <span class="brand-mark">+</span
+          ><span>Harbour Health<small>care portal</small></span>
+        </div>
+        <nav aria-label="Patient navigation">
+          <a href="#overview" aria-current="page">Overview</a
+          ><a href="#find-care">Find a doctor</a
+          ><a href="#book">Book appointment</a
+          ><a href="#appointments">Appointment history</a>
+        </nav>
+        <p class="rail-foot">
+          Patient workspace<br />Administrative tools are kept separate.
+        </p>
+      </aside>
+      <main>
+        <header class="topbar">
+          <div>
+            <p>Patient workspace</p>
+            <h1 id="page-title">Your care</h1>
+          </div>
+          <div class="user-menu">
+            <span id="patient-name">Patient</span
+            ><span class="avatar" id="avatar" aria-hidden="true">P</span
+            ><button class="button quiet" id="sign-out" type="button">
+              Sign out
+            </button>
+          </div>
+        </header>
+        <div class="content">
+          <div
+            id="app-notice"
+            class="notice"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+          <section
+            id="overview"
+            class="welcome"
+            aria-labelledby="overview-title"
+          >
+            <div>
+              <p class="eyebrow">Welcome back</p>
+              <h2 id="overview-title" class="overview-heading">
+                Plan your next step in care.
+              </h2>
+              <p>
+                Review confirmed visits, find a clinician, or make a change
+                without calling the clinic.
+              </p>
+            </div>
+            <button class="button primary" type="button" data-scroll="book">
+              Book an appointment
+            </button>
+          </section>
+          <div class="grid dashboard-grid">
+            <section class="panel" aria-labelledby="upcoming-title">
+              <div class="panel-head">
+                <div>
+                  <h2 id="upcoming-title">Upcoming appointments</h2>
+                  <p>Confirmed care plans and scheduled times.</p>
+                </div>
+                <button
+                  class="button secondary"
+                  type="button"
+                  data-scroll="appointments"
+                >
+                  View history
+                </button>
+              </div>
+              <div id="upcoming-list" aria-live="polite">
+                <p class="empty">Loading appointments…</p>
+              </div>
+            </section>
+            <aside class="panel" aria-labelledby="quick-title">
+              <div class="panel-head">
+                <div>
+                  <h2 id="quick-title">What would you like to do?</h2>
+                  <p>Choose a care task.</p>
+                </div>
+              </div>
+              <div class="action-list">
+                <button
+                  class="action-link"
+                  type="button"
+                  data-scroll="find-care"
+                >
+                  <span
+                    ><strong>Find a doctor</strong
+                    ><span>Browse specialties and clinics</span></span
+                  ><b aria-hidden="true">→</b></button
+                ><button class="action-link" type="button" data-scroll="book">
+                  <span
+                    ><strong>Schedule a visit</strong
+                    ><span>See available appointment times</span></span
+                  ><b aria-hidden="true">→</b></button
+                ><button
+                  class="action-link"
+                  type="button"
+                  data-scroll="appointments"
+                >
+                  <span
+                    ><strong>Manage a booking</strong
+                    ><span>Reschedule or cancel a visit</span></span
+                  ><b aria-hidden="true">→</b>
+                </button>
+              </div>
+            </aside>
+          </div>
+          <section
+            id="find-care"
+            class="section"
+            aria-labelledby="doctors-title"
+          >
+            <div class="panel-head">
+              <div>
+                <h2 id="doctors-title">Find the right clinician</h2>
+                <p>
+                  Explore clinic locations and specialties before choosing a
+                  time.
+                </p>
+              </div>
+              <label class="directory-search"
+                >Search clinicians<input
+                  id="doctor-search"
+                  type="search"
+                  placeholder="Name, specialty or clinic"
+              /></label>
+            </div>
+            <div id="doctor-list" class="grid doctor-grid" aria-live="polite">
+              <p class="empty">Loading clinicians…</p>
+            </div>
+          </section>
+          <section id="book" class="section panel" aria-labelledby="book-title">
+            <div class="panel-head">
+              <div>
+                <h2 id="book-title">Book an appointment</h2>
+                <p>
+                  Select a doctor, then choose a time within their published
+                  availability.
+                </p>
+              </div>
+            </div>
+            <form id="booking-form">
+              <div class="form-grid">
+                <label
+                  >Doctor<select id="doctor-select" name="doctorId" required>
+                    <option value="">Choose a clinician</option>
+                  </select></label
+                ><label
+                  >Appointment date<input
+                    id="booking-date"
+                    name="bookingDate"
+                    type="date"
+                    required /></label
+                ><label
+                  >Start time<select id="start-time" name="startTime" required>
+                    <option value="">Select a doctor and date</option>
+                  </select></label
+                ><label
+                  >Duration<select id="duration" name="duration">
+                    <option value="30">30 minutes</option>
+                    <option value="45">45 minutes</option>
+                    <option value="60">60 minutes</option>
+                  </select></label
+                ><label class="span-two"
+                  >Reason for visit (optional)<textarea
+                    id="notes"
+                    name="notes"
+                    maxlength="2000"
+                    placeholder="Share only the information needed to help the clinic prepare."
+                  ></textarea>
+                </label>
+              </div>
+              <div class="form-actions">
+                <button id="book-button" class="button primary" type="submit">
+                  Request appointment</button
+                ><span
+                  id="availability-help"
+                  class="availability-help"
+                  aria-live="polite"
+                ></span>
+              </div>
+            </form>
+          </section>
+          <section
+            id="appointments"
+            class="section panel"
+            aria-labelledby="history-title"
+          >
+            <div class="panel-head">
+              <div>
+                <h2 id="history-title">Appointment history</h2>
+                <p>
+                  Manage future visits and keep a clear record of past care.
+                </p>
+              </div>
+              <button
+                id="refresh-appointments"
+                class="button secondary"
+                type="button"
+              >
+                Refresh
+              </button>
+            </div>
+            <div id="history-list" aria-live="polite">
+              <p class="empty">Loading appointment history…</p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <script src="/patient.js" defer></script>
+  </body>
 </html>
