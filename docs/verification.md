@@ -18,7 +18,9 @@ npm run verify:repository
 npm run test:scripts
 npm test --prefix appointment-service
 TEST_DATABASE_URL=postgres://user:password@localhost:5432/healthcare_test npm run test:integration --prefix appointment-service
+npm run test:coverage --prefix appointment-service
 npm test --prefix notification-service
+npm run test:coverage --prefix notification-service
 npm audit --omit=dev --audit-level=high
 npm audit --prefix appointment-service --omit=dev --audit-level=high
 npm audit --prefix notification-service --omit=dev --audit-level=high
@@ -27,6 +29,10 @@ git diff --check
 ```
 
 The CI quality job runs `appointment-service`'s PostgreSQL constraint integration suite against an ephemeral PostgreSQL 16 service. The local command above needs a disposable PostgreSQL database; each test creates and removes its own schema.
+
+## Service coverage
+
+Each service has a pinned `c8` runner that writes ignored `coverage/` reports and enforces at least 70% statements, lines, and functions, plus 60% branches. The appointment-service coverage command includes its unit and PostgreSQL integration test globs; without `TEST_DATABASE_URL`, the integration test remains explicitly skipped. Its `src/cli/` one-shot operator commands are excluded because they are not part of the long-running service process. The notification-service command measures `src/`; its process bootstrap entrypoint remains outside the metric because it only wires process signals and listening, while the service behaviour lives in tested modules.
 
 The frontend accessibility smoke check is PowerShell:
 

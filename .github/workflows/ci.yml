@@ -74,9 +74,19 @@ jobs:
           TEST_DATABASE_URL: postgres://healthcare_ci:healthcare_ci@localhost:5432/healthcare_ci
         run: npm run test:integration
 
+      - name: Enforce appointment-service coverage thresholds
+        working-directory: appointment-service
+        env:
+          TEST_DATABASE_URL: postgres://healthcare_ci:healthcare_ci@localhost:5432/healthcare_ci
+        run: npm run test:coverage
+
       - name: Run notification-service tests
         working-directory: notification-service
         run: npm test
+
+      - name: Enforce notification-service coverage thresholds
+        working-directory: notification-service
+        run: npm run test:coverage
 
       - name: Run frontend accessibility smoke check
         shell: pwsh

@@ -5,11 +5,15 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:coverage": "c8 --all --check-coverage --statements 70 --branches 60 --functions 70 --lines 70 --include=src/**/*.js --reporter=text --reporter=lcov node --test tests/*.test.js"
   },
   "license": "ISC",
   "dependencies": {
     "amqplib": "^0.10.5",
     "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "c8": "12.0.0"
   }
 }
