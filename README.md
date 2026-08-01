@@ -112,7 +112,7 @@ Prometheus scrapes HTTP, database, outbox, and audit metrics; `k8s/prometheus-co
 
 ## Scope and limitations
 
-- This project is not inted to be a medical record, clinical decision, billing, reminder, or real-message-delivery system. 
+- This project is not a medical record, clinical decision, billing, reminder, or real-message-delivery system.
 - The audit trail, alerting rules, runbook, and backup tooling are engineering artefacts for a reference stack. They are not a compliance programme, and no HIPAA, Australian Privacy Act, SOC 2, or WCAG certification is claimed or implied.
 - Alert thresholds and the latency numbers in the load-test documentation come from a local developer machine. They are starting points and measurements of that environment, not performance claims or production baselines.
 - Secret manifests contain placeholders only. Use a managed secret solution and rotate credentials before any real deployment.
