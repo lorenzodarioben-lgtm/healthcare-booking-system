@@ -28,10 +28,10 @@ jobs:
           - 5432:5432
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: npm
@@ -106,10 +106,15 @@ jobs:
       - name: Validate Kubernetes schemas offline
         env:
           KUBECONFORM_VERSION: v0.6.7
+          KUBECONFORM_SHA256: 95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
         run: |
           mkdir -p "$RUNNER_TEMP/kubeconform"
-          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP/kubeconform" kubeconform
+          archive="$RUNNER_TEMP/kubeconform/kubeconform-linux-amd64.tar.gz"
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
+            --output "$archive" \
+            "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+          echo "$KUBECONFORM_SHA256  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP/kubeconform" kubeconform
           "$RUNNER_TEMP/kubeconform/kubeconform" -summary -output text -ignore-missing-schemas \
             k8s/*.yaml cloud-deployment/gke/*.yaml
 
@@ -118,7 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build appointment-service image
         run: docker build --tag healthcare-appointment-ci:local ./appointment-service
@@ -130,7 +135,7 @@ jobs:
         run: docker build --tag healthcare-frontend-ci:local ./frontend
 
       - name: Scan appointment-service image
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           image-ref: healthcare-appointment-ci:local
           format: table
@@ -139,7 +144,7 @@ jobs:
           severity: CRITICAL
 
       - name: Scan notification-service image
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           image-ref: healthcare-notification-ci:local
           format: table
@@ -148,7 +153,7 @@ jobs:
           severity: CRITICAL
 
       - name: Scan frontend image
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           image-ref: healthcare-frontend-ci:local
           format: table
