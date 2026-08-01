@@ -79,6 +79,9 @@ spec:
         - podSelector:
             matchLabels:
               app: appointment-service
+        - podSelector:
+            matchLabels:
+              app: appointment-migrate
       ports:
         - protocol: TCP
           port: 5432

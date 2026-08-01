@@ -47,7 +47,7 @@ The application repository is layered:
 - `src/data/` owns PostgreSQL access, migrations, seed data, and repository mappings.
 - `src/integrations/` owns Redis and AMQP boundaries.
 
-Migrations are numbered and recorded in `schema_migrations`; the migration CLI applies them in order. Seed data creates directory fixtures only, so it does not establish a privileged account.
+Migrations are numbered and recorded in `schema_migrations`; the migration CLI applies them in order. Long-running production API processes reject implicit startup migrations and deployment manifests use a one-shot migration workload instead. Seed data creates directory fixtures only, so it does not establish a privileged account.
 
 ## Observability and reliability
 

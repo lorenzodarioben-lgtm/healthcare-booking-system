@@ -1,0 +1,107 @@
+# One-shot schema migration workload. Apply and wait for this Job before rolling
+# out the API deployment; production API pods deliberately do not migrate on boot.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: appointment-migrate
+  namespace: healthcare
+  labels:
+    app: appointment-migrate
+    component: database-migration
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: appointment-migrate
+        component: database-migration
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-postgres
+          image: docker.io/REPLACE_DOCKERHUB_USER/appointment-service:v1
+          imagePullPolicy: Always
+          command: ["node", "-e"]
+          args:
+            - |
+              const net = require("net");
+              const deadline = Date.now() + 60000;
+              function check() {
+                const socket = net.createConnection({ host: "postgres", port: 5432 }, () => {
+                  socket.end();
+                  process.exit(0);
+                });
+                socket.setTimeout(2000);
+                socket.on("timeout", () => socket.destroy(new Error("timeout")));
+                socket.on("error", (error) => {
+                  if (Date.now() >= deadline) {
+                    console.error(`PostgreSQL is not reachable: ${error.message}`);
+                    process.exit(1);
+                  }
+                  setTimeout(check, 2000);
+                });
+              }
+              check();
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: migrate
+          image: docker.io/REPLACE_DOCKERHUB_USER/appointment-service:v1
+          imagePullPolicy: Always
+          command: ["node", "src/cli/migrate.js"]
+          env:
+            - name: APP_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: appointment-config
+                  key: APP_NAME
+            - name: ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: appointment-config
+                  key: ENV
+            - name: MIGRATE_ON_STARTUP
+              value: "false"
+            - name: DB_HOST
+              value: postgres
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: healthcare
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: JWT_SECRET
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

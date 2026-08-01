@@ -36,9 +36,10 @@ authority when requests race or maintenance scripts bypass HTTP:
   introduced as `NOT VALID`, so a deployment can clean historic data before
   validating it, while every new or changed row is protected immediately.
 
-Apply migrations before deploying replicas that depend on them. Do not remove
-the constraint to resolve a booking conflict; correct the source data or choose
-a different slot instead.
+Apply the one-shot migration workload and wait for it to succeed before deploying
+replicas that depend on it. Production API pods reject implicit startup migrations;
+do not remove the constraint to resolve a booking conflict—correct the source data
+or choose a different slot instead.
 
 ## Runtime signals
 
@@ -62,12 +63,13 @@ fields, and patient details are deliberately excluded.
 
 ## Deployment lifecycle
 
-Compose application services use a small init process, restart policy, startup
-grace period, and explicit CPU/memory limits and reservations. Kubernetes and
-GKE application deployments use startup probes before liveness checks and allow
-30 seconds for graceful termination. This gives the outbox dispatcher a chance
-to stop between passes; its transaction-scoped claims also roll back safely if a
-pod exits mid-pass.
+Compose runs a one-shot migration workload before the API and sets
+`MIGRATE_ON_STARTUP=false` on the long-running process. Kubernetes and GKE use an
+equivalent Job with bounded retries, an active deadline, and the minimum database
+network permission. Application deployments use startup probes before liveness
+checks and allow 30 seconds for graceful termination. This gives the outbox
+dispatcher a chance to stop between passes; its transaction-scoped claims also
+roll back safely if a pod exits mid-pass.
 
 Validate rendered Compose configuration before deployment:
 

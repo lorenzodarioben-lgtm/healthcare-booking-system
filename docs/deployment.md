@@ -4,7 +4,7 @@
 
 1. Copy `.env.example` to `.env`; replace each placeholder. `ENV` must be `development`, `test`, or `production`. For production mode, the API rejects placeholder/short database credentials and missing/short JWT secrets.
 2. Run `docker compose up --build`.
-3. Run migrations, seeds, and administrator bootstrap as described in the root README.
+3. Compose runs the one-shot `appointment-migrate` workload and waits for it before starting the API. Run only seeds and administrator bootstrap as described in the root README.
 4. Verify `http://localhost:30007/ready`, then use the patient UI at `http://localhost:30080`.
 
 Compose starts PostgreSQL, Redis, RabbitMQ, the notification worker, API, and frontend. App images are non-root and use a read-only root filesystem. Do not treat the checked-in `.env.example` placeholders as usable credentials.
@@ -31,7 +31,7 @@ There is no Alertmanager in this project, so rules evaluate and display in the P
 
 ## Rollout order
 
-1. Apply database migrations before deploying replicas that need the new schema. Migrations `004` through `010` add the overlap exclusion constraint, idempotency keys, the notification outbox and its delivery lifecycle, event correlation, and the audit trail with its search indexes.
+1. Apply the one-shot `appointment-migrate` Job and wait for it to complete before deploying replicas that need the new schema. Production API pods set `MIGRATE_ON_STARTUP=false`; migrations `004` through `010` add the overlap exclusion constraint, idempotency keys, the notification outbox and its delivery lifecycle, event correlation, and the audit trail with its search indexes.
 2. Migration `004` needs the `btree_gist` extension, which requires a role permitted to run `CREATE EXTENSION`. It also fails if overlapping non-cancelled appointments already exist for a clinician; resolve those first.
 3. Roll out the notification worker before depending on event delivery.
 4. Deploy the appointment service. Each instance runs the outbox dispatcher; claims are transaction-scoped, so running several replicas is safe and a restart cannot strand an event.

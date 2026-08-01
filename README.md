@@ -1,5 +1,5 @@
 # Healthcare Booking System
- 
+
 A patient-first appointment-booking application with a deliberately separate administrator workspace. It is a working engineering reference, not a production clinical system.
 
 Patients can register, sign in, browse clinicians, inspect availability, book, reschedule, cancel, and review their own appointment history. Administrators use `/admin.html` to manage clinicians, availability, patient records, appointments, and runtime status. Patient screens do not render administrative controls, and the API separately enforces patient and administrator roles.
@@ -30,10 +30,9 @@ See [Architecture](docs/architecture.md) for module and data-flow detail.
    docker compose up --build
    ```
 
-3. Create the database schema and seed non-sensitive sample directory data:
+3. The one-shot `appointment-migrate` workload creates the database schema before the API starts. Seed only the non-sensitive sample directory data:
 
    ```powershell
-   docker compose exec appointment-service node src/cli/migrate.js
    docker compose exec appointment-service node src/cli/seed.js
    ```
 

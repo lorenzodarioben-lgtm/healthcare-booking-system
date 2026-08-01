@@ -60,9 +60,22 @@ Write-Host "NOTE: also set real Secret values in 02-config-and-secrets.yaml (or 
 
 Write-Host "== 5. Apply manifests in order =="
 # kubectl apply -f (Join-Path $rendered "00-namespace-and-storageclass.yaml")
-# kubectl apply -f $rendered
-# (kubectl apply -f <dir> applies all files; ordering mostly self-heals via retries,
-#  but applying the namespace/storageclass first is safest.)
+# kubectl apply -f (Join-Path $rendered "01-rbac.yaml")
+# kubectl apply -f (Join-Path $rendered "02-config-and-secrets.yaml")
+# kubectl apply -f (Join-Path $rendered "03-network-policies.yaml")
+# kubectl apply -f (Join-Path $rendered "04-postgres.yaml")
+# kubectl delete -f (Join-Path $rendered "08-migrate-job.yaml") --ignore-not-found
+# kubectl apply -f (Join-Path $rendered "08-migrate-job.yaml")
+# kubectl -n healthcare wait --for=condition=complete job/appointment-migrate --timeout=300s
+# kubectl apply -f (Join-Path $rendered "05-redis.yaml")
+# kubectl apply -f (Join-Path $rendered "06-rabbitmq.yaml")
+# kubectl apply -f (Join-Path $rendered "07-notification.yaml")
+# kubectl apply -f (Join-Path $rendered "08-backendconfig.yaml")
+# kubectl apply -f (Join-Path $rendered "09-appointment.yaml")
+# kubectl apply -f (Join-Path $rendered "10-frontend.yaml")
+# kubectl apply -f (Join-Path $rendered "11-hpa.yaml")
+# kubectl apply -f (Join-Path $rendered "12-pdb.yaml")
+# kubectl apply -f (Join-Path $rendered "13-ingress.yaml")
 
 Write-Host "== 6. Wait for rollout and read the public Ingress IP =="
 # kubectl -n healthcare rollout status deployment/appointment-service --timeout=180s
