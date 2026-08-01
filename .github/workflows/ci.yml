@@ -134,6 +134,41 @@ jobs:
       - name: Build frontend image
         run: docker build --tag healthcare-frontend-ci:local ./frontend
 
+      - name: Prepare SBOM output directory
+        run: mkdir -p sbom
+
+      - name: Generate appointment-service SBOM
+        uses: anchore/sbom-action@fbfd9c6c189226748411491745178e0c2017392d # v0.20.10
+        with:
+          image: healthcare-appointment-ci:local
+          format: spdx-json
+          output-file: sbom/appointment-service.spdx.json
+          upload-artifact: false
+
+      - name: Generate notification-service SBOM
+        uses: anchore/sbom-action@fbfd9c6c189226748411491745178e0c2017392d # v0.20.10
+        with:
+          image: healthcare-notification-ci:local
+          format: spdx-json
+          output-file: sbom/notification-service.spdx.json
+          upload-artifact: false
+
+      - name: Generate frontend SBOM
+        uses: anchore/sbom-action@fbfd9c6c189226748411491745178e0c2017392d # v0.20.10
+        with:
+          image: healthcare-frontend-ci:local
+          format: spdx-json
+          output-file: sbom/frontend.spdx.json
+          upload-artifact: false
+
+      - name: Publish container SBOM artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: healthcare-container-sboms
+          path: sbom/*.spdx.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Scan appointment-service image
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:

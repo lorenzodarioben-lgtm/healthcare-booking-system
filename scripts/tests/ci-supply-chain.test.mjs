@@ -34,3 +34,20 @@ test("the Kubeconform archive download is HTTPS-only and checksum verified", () 
   assert.match(workflow, /sha256sum --check --strict/);
   assert.doesNotMatch(workflow, /curl[^\n]*\|\s*tar/);
 });
+
+test("each built container image has an SPDX SBOM published as one retained artifact", () => {
+  const workflow = readWorkflow("ci.yml");
+  for (const image of [
+    "healthcare-appointment-ci:local",
+    "healthcare-notification-ci:local",
+    "healthcare-frontend-ci:local",
+  ]) {
+    assert.match(workflow, new RegExp(`image: ${image}`));
+  }
+  assert.match(workflow, /format: spdx-json/);
+  assert.match(workflow, /output-file: sbom\/.*\.spdx\.json/);
+  assert.match(workflow, /upload-artifact: false/);
+  assert.match(workflow, /name: healthcare-container-sboms/);
+  assert.match(workflow, /path: sbom\/\*\.spdx\.json/);
+  assert.match(workflow, /if-no-files-found: error/);
+});
