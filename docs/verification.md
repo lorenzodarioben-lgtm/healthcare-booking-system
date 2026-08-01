@@ -15,6 +15,7 @@ npm run format:check
 npm run verify:repository
 npm run test:scripts
 npm test --prefix appointment-service
+TEST_DATABASE_URL=postgres://user:password@localhost:5432/healthcare_test npm run test:integration --prefix appointment-service
 npm test --prefix notification-service
 npm audit --omit=dev --audit-level=high
 npm audit --prefix appointment-service --omit=dev --audit-level=high
@@ -22,6 +23,8 @@ npm audit --prefix notification-service --omit=dev --audit-level=high
 docker compose --env-file .env.example config --quiet
 git diff --check
 ```
+
+The CI quality job runs `appointment-service`'s PostgreSQL constraint integration suite against an ephemeral PostgreSQL 16 service. The local command above needs a disposable PostgreSQL database; each test creates and removes its own schema.
 
 The frontend accessibility smoke check is PowerShell:
 
@@ -88,7 +91,7 @@ The load test needs a running, seeded stack with availability published for at l
 
 The automated suite runs without Docker or Kubernetes and uses in-memory repositories and fake database clients. That means:
 
-- SQL correctness is asserted by shape — statement order, parameterisation, and clauses such as `FOR UPDATE SKIP LOCKED` — not by executing every statement in CI. The migrations were applied to a real PostgreSQL 16 during development, and `npm run verify:backup-restore` exercises all of them against a live database on demand.
+- SQL correctness outside the PostgreSQL constraint integration suite is asserted by shape — statement order, parameterisation, and clauses such as `FOR UPDATE SKIP LOCKED` — rather than by executing every statement in CI. `npm run verify:backup-restore` exercises the migration set against a live database on demand.
 - There is no automated Kubernetes deployment test. Manifest validation is schema-level only.
 - Container scanning runs in CI via Trivy and is not part of the local suite.
 - No performance number in this repository should be read as a benchmark. See [Load testing](../load-tests/README.md).
