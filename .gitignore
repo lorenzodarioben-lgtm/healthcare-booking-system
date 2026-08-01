@@ -22,6 +22,7 @@ service-account*.json
 *.log
 npm-debug.log*
 coverage/
+test-results/
 
 # Database backups: real data, never committed
 backups/

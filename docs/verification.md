@@ -34,11 +34,13 @@ The CI quality job runs `appointment-service`'s PostgreSQL constraint integratio
 
 Each service has a pinned `c8` runner that writes ignored `coverage/` reports and enforces at least 70% statements, lines, and functions, plus 60% branches. The appointment-service coverage command includes its unit and PostgreSQL integration test globs; without `TEST_DATABASE_URL`, the integration test remains explicitly skipped. Its `src/cli/` one-shot operator commands are excluded because they are not part of the long-running service process. The notification-service command measures `src/`; its process bootstrap entrypoint remains outside the metric because it only wires process signals and listening, while the service behaviour lives in tested modules.
 
-The frontend accessibility smoke check is PowerShell:
+The frontend smoke suite runs in Chromium with mocked API responses:
 
 ```bash
-pwsh ./scripts/test-frontend.ps1
+npm run test:frontend
 ```
+
+It checks the patient and administrator portals' core semantic controls, authenticated rendering against a mocked API, reduced-motion preference wiring, and the absence of serious or critical axe findings. It is a focused regression check, not a claim of WCAG conformance or assistive-technology testing.
 
 Container builds and image scanning:
 
