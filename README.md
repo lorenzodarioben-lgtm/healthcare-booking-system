@@ -21,6 +21,10 @@ Prometheus -> /metrics <- Grafana
 
 See [Architecture](docs/architecture.md) for module and data-flow detail.
 
+Project participation and reporting policies are in [Contributing](CONTRIBUTING.md),
+[Governance](GOVERNANCE.md), [Code of Conduct](CODE_OF_CONDUCT.md), and the
+[Security policy](SECURITY.md).
+
 ## Quick start
 
 1. Copy `.env.example` to `.env` and replace every `replace-with-*` value. Use a unique JWT secret of at least 32 characters and a strong PostgreSQL password.
