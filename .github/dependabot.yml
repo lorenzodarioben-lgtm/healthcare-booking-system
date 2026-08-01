@@ -1,0 +1,50 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      root-development:
+        dependency-type: development
+        update-types: [minor, patch]
+      root-production:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /appointment-service
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      appointment-development:
+        dependency-type: development
+        update-types: [minor, patch]
+      appointment-production:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /notification-service
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      notification-development:
+        dependency-type: development
+        update-types: [minor, patch]
+      notification-production:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
