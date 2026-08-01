@@ -5,8 +5,7 @@ const state = {
   doctors: [],
 };
 const $ = (s) => document.querySelector(s);
-const apiBase =
-  location.hostname === "localhost" ? "http://localhost:30007" : "/api";
+const apiBase = "/api";
 const note = (target, text, tone = "") => {
   target.textContent = text;
   target.className = `notice ${tone}`;

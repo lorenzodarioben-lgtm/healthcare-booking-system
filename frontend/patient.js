@@ -6,8 +6,7 @@ const state = {
   selectedDoctor: null,
 };
 const $ = (selector) => document.querySelector(selector);
-const apiBase =
-  location.hostname === "localhost" ? "http://localhost:30007" : "/api";
+const apiBase = "/api";
 const escapeHtml = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
