@@ -22,7 +22,8 @@ function createProductionApp() {
 
 async function startServer() {
   const { app, config, pool } = createProductionApp();
-  await runMigrations(pool);
+  if (config.migrations.runOnStartup) await runMigrations(pool);
+  else console.log("Database migrations are disabled for this API process");
   if (config.environment !== "production") await seedDevelopmentData(pool);
   const dispatcher = app.locals.outboxDispatcher;
   dispatcher.start();
