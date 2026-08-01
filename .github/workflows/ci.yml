@@ -46,6 +46,7 @@ jobs:
       - name: Lint and check formatting
         run: |
           npm run lint
+          npm run lint:openapi
           npm run format:check
 
       - name: Install appointment-service dependencies

@@ -17,7 +17,7 @@ Kubernetes readiness checks require the appointment service to query PostgreSQL.
 
 ## Continuous integration
 
-The CI workflow installs locked dependencies, runs lint/format checks, operational script safety tests, API and notification tests, frontend accessibility smoke checks, dependency audits, Compose configuration rendering, Kubernetes schema validation, image builds, and critical container scans. These are important gates, but they do not prove a deployed Kubernetes environment, real notification delivery, backup recovery, accessibility with assistive technologies, or clinical suitability.
+The CI workflow installs locked dependencies, validates the OpenAPI contract, runs lint/format checks, operational script safety tests, API and notification tests, frontend accessibility smoke checks, dependency audits, Compose configuration rendering, Kubernetes schema validation, image builds, and critical container scans. These are important gates, but they do not prove a deployed Kubernetes environment, real notification delivery, backup recovery, accessibility with assistive technologies, or clinical suitability.
 
 [Verification](verification.md) lists every command and maps behaviours to the tests that prove them.
 

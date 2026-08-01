@@ -8,6 +8,7 @@ servers:
 paths:
   /auth/register:
     post:
+      security: []
       summary: Register a patient and return a bearer token
       requestBody:
         required: true
@@ -29,6 +30,7 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
   /auth/login:
     post:
+      security: []
       summary: Sign in with email and password
       requestBody:
         required: true
@@ -57,6 +59,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /doctors:
     get:
+      security: []
       summary: Browse clinicians
       parameters:
         - { $ref: "#/components/parameters/Page" }
@@ -101,6 +104,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /doctors/{id}/availability:
     get:
+      security: []
       summary: Read weekly clinician availability
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
@@ -290,6 +294,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /health:
     get:
+      security: []
       summary: Service and database health
       responses:
         {
@@ -298,15 +303,18 @@ paths:
         }
   /ready:
     get:
+      security: []
       summary: Database-backed readiness probe
       responses:
         { "200": { description: Ready }, "503": { description: Not ready } }
   /live:
     get:
+      security: []
       summary: Process liveness probe
       responses: { "200": { description: Alive } }
   /metrics:
     get:
+      security: []
       summary: Prometheus metrics
       responses:
         {

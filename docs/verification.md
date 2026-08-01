@@ -11,6 +11,7 @@ npm ci
 npm ci --prefix appointment-service
 npm ci --prefix notification-service
 npm run lint
+npm run lint:openapi
 npm run format:check
 npm run verify:repository
 npm run test:scripts
