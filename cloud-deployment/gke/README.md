@@ -51,6 +51,7 @@ See `deploy-gke.ps1` for the exact command sequence. High level:
 
 - The frontend uses same-origin `/api` routing outside localhost; its Nginx container proxies to the in-namespace appointment service.
 - The `appointment-migrate` Job is the only production migration path; API pods set `MIGRATE_ON_STARTUP=false`.
+- Frontend and API rollouts require a ready replacement before removing an old pod, spread replicas across nodes when capacity permits, and prefer zone spread without making a small single-zone cluster unschedulable.
 - Placeholders only are committed for Secrets. Use Secret Manager, External Secrets, or a similar tool for real deployments.
 - Use TLS and a custom domain for real traffic.
 - Consider Cloud SQL instead of in-cluster PostgreSQL for production operations.
