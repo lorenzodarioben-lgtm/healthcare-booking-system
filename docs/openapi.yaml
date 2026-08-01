@@ -57,6 +57,20 @@ paths:
       responses:
         "200": { description: Current identity }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/verify:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Verify the current bearer token
+      responses:
+        "200": { description: Token is valid }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/logout:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Revoke the current token session
+      responses:
+        "204": { description: Session revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /doctors:
     get:
       security: []
@@ -146,6 +160,18 @@ paths:
       responses:
         "200": { description: Updated }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /doctors/{id}:
+    get:
+      security: []
+      summary: Read one clinician
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Clinician
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Doctor" }
+        "404": { description: Clinician not found }
   /appointments:
     get:
       security: [{ bearerAuth: [] }]
@@ -222,6 +248,14 @@ paths:
       responses:
         "200": { description: Updated }
         "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      security: [{ bearerAuth: [] }]
+      summary: Remove a role-scoped appointment
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Not found or not visible to the caller }
   /audit-events:
     get:
       security: [{ bearerAuth: [] }]
@@ -292,6 +326,49 @@ paths:
       responses:
         "200": { description: Patients }
         "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create a patient record without credentials (administrator only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Patient" }
+      responses:
+        "201": { description: Created }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /patients/{id}:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Read a patient record (administrator only)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Patient
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Patient not found }
+  /specialists:
+    get:
+      security: []
+      summary: List simplified clinician details for discovery
+      responses:
+        "200":
+          description: Simplified clinician directory
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [name, specialty, location, availableDays]
+                  properties:
+                    name: { type: string }
+                    specialty: { type: string }
+                    location: { type: string }
+                    availableDays: { type: array, items: { type: string } }
   /health:
     get:
       security: []
@@ -450,6 +527,16 @@ components:
         location: { type: string }
         availableDays: { type: array, items: { type: string } }
         notes: { type: string }
+    Patient:
+      type: object
+      required: [fullName, email]
+      properties:
+        id: { type: integer, minimum: 1 }
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 40 }
+        dateOfBirth: { type: string, format: date }
+        notes: { type: string, maxLength: 2000 }
     AvailabilitySlot:
       type: object
       required: [dayOfWeek, startTime, endTime]

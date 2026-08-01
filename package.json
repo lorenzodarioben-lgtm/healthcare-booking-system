@@ -4,6 +4,7 @@
   "scripts": {
     "lint": "eslint appointment-service/src notification-service/src notification-service/server.js scripts/*.mjs scripts/lib scripts/tests load-tests/lib",
     "lint:openapi": "redocly lint docs/openapi.yaml",
+    "test:openapi-contract": "node scripts/check-openapi-contract.mjs",
     "format:check": "prettier --check README.md docs/*.md docs/openapi.yaml load-tests/README.md .github/workflows/ci.yml package.json eslint.config.mjs scripts/*.mjs scripts/lib/*.mjs scripts/tests/*.mjs load-tests/lib/*.js load-tests/booking-load.js",
     "verify:repository": "node scripts/verify-repository.mjs",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
