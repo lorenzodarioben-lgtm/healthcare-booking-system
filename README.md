@@ -1,5 +1,5 @@
 # Healthcare Booking System
- 
+
 A patient-first appointment-booking application with a deliberately separate administrator workspace. It is a working engineering reference, not a production clinical system.
 
 Patients can register, sign in, browse clinicians, inspect availability, book, reschedule, cancel, and review their own appointment history. Administrators use `/admin.html` to manage clinicians, availability, patient records, appointments, and runtime status. Patient screens do not render administrative controls, and the API separately enforces patient and administrator roles.
