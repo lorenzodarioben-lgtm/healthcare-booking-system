@@ -229,3 +229,16 @@ test("the next occurrence lands on the requested weekday", () => {
     assert.equal(occurrence.getTime() >= NOW, true);
   }
 });
+
+test("booking slots honour a clinician schedule time zone such as Australia/Melbourne", () => {
+  const melb = bookingSlot(
+    0,
+    { dayOfWeek: 1, startTime: "08:30:00", endTime: "12:30:00" },
+    Date.UTC(2027, 2, 1, 0, 0, 0),
+    30,
+    "Australia/Melbourne",
+  );
+  // 2027-03-08 08:30 AEDT (UTC+11) == 2027-03-07T21:30:00.000Z
+  assert.equal(melb.startAt, "2027-03-07T21:30:00.000Z");
+  assert.equal(melb.endAt, "2027-03-07T22:00:00.000Z");
+});

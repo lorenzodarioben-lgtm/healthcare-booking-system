@@ -3,7 +3,7 @@ const pinoHttp = require("pino-http");
 const { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } = require("prom-client");
 
 function createObservability(config = { enabled: false, level: "info" }) {
-  const logger = pino({ enabled: Boolean(config.enabled), level: config.level || "info", redact: ["req.headers.authorization", "req.headers.cookie", "password", "passwordHash"] });
+  const logger = pino({ enabled: Boolean(config.enabled), level: config.level || "info", redact: ["req.headers.authorization", "req.headers.cookie", "password", "passwordHash", "token", "*.token", "secret", "*.secret"] });
   const registry = new Registry();
   collectDefaultMetrics({ register: registry, prefix: "healthcare_process_" });
   const requests = new Counter({ name: "healthcare_http_requests_total", help: "HTTP responses by request route.", labelNames: ["method", "route", "status_code"], registers: [registry] });
@@ -16,7 +16,7 @@ function createObservability(config = { enabled: false, level: "info" }) {
   // a small bounded series count and carries no actor or target identity.
   const auditEvents = new Counter({ name: "healthcare_audit_events_total", help: "Security audit events by action and result.", labelNames: ["action", "result"], registers: [registry] });
   const requestLogger = pinoHttp({ logger, genReqId: (req) => req.requestId, customProps: (req) => ({ correlationId: req.requestId }), autoLogging: Boolean(config.enabled) });
-  function metricMiddleware(req, res, next) { const startedAt = process.hrtime.bigint(); res.on("finish", () => { const route = req.route?.path || req.path || "unknown"; const labels = { method: req.method, route, status_code: String(res.statusCode) }; requests.inc(labels); latency.observe(labels, Number(process.hrtime.bigint() - startedAt) / 1e9); }); next(); }
+  function metricMiddleware(req, res, next) { const startedAt = process.hrtime.bigint(); res.on("finish", () => { const route = req.route?.path || "unmatched"; const labels = { method: req.method, route, status_code: String(res.statusCode) }; requests.inc(labels); latency.observe(labels, Number(process.hrtime.bigint() - startedAt) / 1e9); }); next(); }
   return { logger, requestLogger, metricMiddleware, databaseConnected, outboxEvents, outboxPending, auditEvents, metrics: async () => registry.metrics(), contentType: registry.contentType };
 }
 

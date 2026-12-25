@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 196" width="580" height="196" role="img" aria-label="Story 04 Request Trace: Follow one request across Nginx, Express, PostgreSQL, and worker">
+  <rect width="580" height="196" rx="14" fill="#041e19" stroke="#184239" stroke-width="1.4"/>
+  <text x="24" y="34" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#ffad68" letter-spacing="0.08em">04 · REQUEST TRACE</text>
+  <text x="556" y="34" text-anchor="end" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#8cb6aa">hb-trace-430pm-7f2a</text>
+  <text x="24" y="68" font-family="Georgia, 'Times New Roman', serif" font-size="26" fill="#faf8f1">Follow one <tspan font-style="italic" fill="#ffad68">request.</tspan></text>
+  <text x="24" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.5" fill="#cbe0d7">Inspect every hop from browser click to worker receipt: Nginx proxy,</text>
+  <text x="24" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.5" fill="#cbe0d7">JWT &amp; Zod validation, PostgreSQL commit, and failure fallback at each step.</text>
+
+  <rect x="24" y="138" width="286" height="32" rx="8" fill="#082822" stroke="#22594e"/>
+  <text x="167" y="158" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#aeedca">Nginx → API → Postgres → Worker</text>
+  <text x="556" y="159" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#aeedca">Inspect hops →</text>
+</svg>

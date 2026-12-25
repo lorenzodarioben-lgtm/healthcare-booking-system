@@ -75,6 +75,7 @@ export function backupCommand({ connection, outputPath, container = null }) {
     "--format=custom",
     "--no-owner",
     "--no-privileges",
+    `--username=${connection.user}`,
     `--dbname=${connection.database}`,
   ];
   if (container) {
@@ -90,7 +91,6 @@ export function backupCommand({ connection, outputPath, container = null }) {
       ...dump,
       `--host=${connection.host}`,
       `--port=${connection.port}`,
-      `--username=${connection.user}`,
       `--file=${outputPath}`,
     ],
     // The password goes in the child environment, never in argv, so it cannot be read
@@ -104,11 +104,14 @@ export function restoreCommand({
   inputPath,
   targetDatabase,
   container = null,
+  clean = false,
 }) {
   const restore = [
     "--no-owner",
     "--no-privileges",
     "--exit-on-error",
+    ...(clean ? ["--clean", "--if-exists"] : []),
+    `--username=${connection.user}`,
     `--dbname=${assertIdentifier(targetDatabase, "Target database")}`,
   ];
   if (container) {
@@ -132,7 +135,6 @@ export function restoreCommand({
       ...restore,
       `--host=${connection.host}`,
       `--port=${connection.port}`,
-      `--username=${connection.user}`,
       inputPath,
     ],
     env: { PGPASSWORD: connection.password },

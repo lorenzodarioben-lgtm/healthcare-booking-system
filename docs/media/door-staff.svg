@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 236" width="380" height="236" role="img" aria-label="02 Staff Operations — separate administrator clinic diary">
+  <rect width="380" height="236" rx="14" fill="#093d34" stroke="#185449" stroke-width="1.4"/>
+  <text x="22" y="32" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700" fill="#aeedca" letter-spacing="0.08em">02 · STAFF OPERATIONS (/admin)</text>
+  <text x="22" y="62" font-family="Georgia, 'Times New Roman', serif" font-size="24" fill="#faf8f1">Clinic diary &amp; audit trail</text>
+
+  <!-- Mini schedule diary -->
+  <rect x="22" y="80" width="336" height="104" rx="10" fill="#faf8f1"/>
+  <!-- Evergreen mini rail -->
+  <rect x="22" y="80" width="54" height="104" rx="10" fill="#062d26"/>
+  <rect x="66" y="80" width="10" height="104" fill="#062d26"/>
+  <rect x="31" y="96" width="36" height="7" rx="3.5" fill="#aeedca"/>
+  <rect x="31" y="112" width="28" height="6" rx="3" fill="#2c6358"/>
+  <rect x="31" y="126" width="32" height="6" rx="3" fill="#2c6358"/>
+  <rect x="31" y="140" width="26" height="6" rx="3" fill="#2c6358"/>
+
+  <!-- Schedule columns -->
+  <rect x="88" y="92" width="118" height="36" rx="6" fill="#e4eddf" stroke="#b9cfb0"/>
+  <text x="96" y="107" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#09453c">Dr Mei Chen</text>
+  <text x="96" y="121" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" fill="#274a43">09:00 · Jamie Clarke</text>
+
+  <rect x="214" y="92" width="132" height="36" rx="6" fill="#fdf0e2" stroke="#e6c49f"/>
+  <text x="222" y="107" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#8f4e11">Dr Ava Patel</text>
+  <text x="222" y="121" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" fill="#5b310a">10:15 · Amelia Shaw</text>
+
+  <rect x="88" y="136" width="258" height="36" rx="6" fill="#fffdf7" stroke="#d9dfd6"/>
+  <text x="98" y="152" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" font-weight="600" fill="#092f2a">Ctrl K Search · Weekly hours · Audit log</text>
+  <text x="98" y="165" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#46645c">Separate bundle — zero admin JS on /</text>
+
+  <text x="22" y="212" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#ffad68">Open staff operations →</text>
+</svg>

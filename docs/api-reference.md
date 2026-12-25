@@ -26,7 +26,7 @@ Production requires `JWT_SECRET`; requests then use `Authorization: Bearer <toke
 | ------ | ---------------- | --------- | ------------------------------------------------------------------------- |
 | `POST` | `/auth/register` | Public    | Create a patient account and return a bearer token.                       |
 | `POST` | `/auth/login`    | Public    | Sign in with email and password.                                          |
-| `GET`  | `/auth/me`       | Signed in | Return the caller role and, for patients, their patient ID.               |
+| `GET`  | `/auth/me`       | Signed in | Return the caller email, role, scoped patient ID, and full name.          |
 | `GET`  | `/auth/verify`   | Signed in | Verify the current bearer token.                                          |
 | `POST` | `/auth/logout`   | Signed in | Revoke the token session when Redis sessions are enabled.                 |
 | `GET`  | `/auth/status`   | Public    | Return whether local authentication is configured; never returns secrets. |
@@ -45,20 +45,20 @@ Registration body:
 
 ## Clinician directory and availability
 
-| Method | Path                        | Access        | Purpose                                                                           |
-| ------ | --------------------------- | ------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `GET`  | `/doctors`                  | Public        | List clinicians; supports `page`, `pageSize`, `q`, `specialty`, and `sort=nameAsc | nameDesc`. Pagination is returned in `X-Pagination`. |
-| `GET`  | `/doctors/:id`              | Public        | Read one clinician.                                                               |
-| `GET`  | `/doctors/:id/availability` | Public        | Read weekly availability slots.                                                   |
-| `POST` | `/doctors`                  | Administrator | Add a clinician.                                                                  |
-| `PUT`  | `/doctors/:id/availability` | Administrator | Replace a clinician's weekly availability slots.                                  |
-| `GET`  | `/specialists`              | Public        | Simplified directory projection for discovery UI.                                 |
+| Method | Path                        | Access        | Purpose                                                                                                                                   |
+| ------ | --------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/doctors`                  | Public        | List clinicians; supports `page`, `pageSize`, `q`, `specialty`, and `sort=nameAsc \| nameDesc`. Pagination is returned in `X-Pagination`. |
+| `GET`  | `/doctors/:id`              | Public        | Read one clinician (staff notes included for administrators only).                                                                        |
+| `GET`  | `/doctors/:id/availability` | Public        | Read weekly availability slots.                                                                                                           |
+| `GET`  | `/doctors/:id/openings`     | Public / Auth | List real bookable slots over a bounded date range (`from`, `to`, `duration`, optional `excludeAppointmentId`).                           |
+| `GET`  | `/openings`                 | Public        | Return the next real openings across up to 30 clinicians (`doctorIds`, `duration`, `from`, `perDoctor`).                                  |
+| `POST` | `/doctors`                  | Administrator | Add a clinician.                                                                                                                          |
+| `PUT`  | `/doctors/:id/availability` | Administrator | Replace a clinician's weekly availability slots (accepts optional `timeZone` IANA query parameter).                                       |
+| `GET`  | `/specialists`              | Public        | Simplified directory projection for discovery UI.                                                                                         |
 
 Availability uses `dayOfWeek` (`0` Sunday through `6` Saturday) and `HH:MM` start/end values. All write payloads are validated and malformed IDs or payloads return `400`.
 
-## Appointments
-
-## Clinician availability integrity
+### Clinician availability integrity
 
 `PUT /doctors/:id/availability` replaces a clinician's weekly schedule. Each
 window must use 15-minute boundaries, finish after it starts, and must not
@@ -66,15 +66,17 @@ overlap another window on the same day. The API sorts accepted windows and
 returns `404` when the clinician no longer exists, rather than accepting an
 orphan schedule.
 
-| Method   | Path                | Access    | Purpose                                                                                                             |
-| -------- | ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/appointments`     | Signed in | List appointments. Patients receive only their own history; administrators receive the operational list.            |
-| `GET`    | `/appointments/:id` | Signed in | Read one appointment, subject to the same role boundary.                                                            |
-| `POST`   | `/appointments`     | Signed in | Book an available future slot. A patient ID is inferred for patients; administrators supply `patientId`.            |
-| `PUT`    | `/appointments/:id` | Signed in | Reschedule or update a visible appointment. Supply the complete appointment request.                                |
-| `DELETE` | `/appointments/:id` | Signed in | Remove an appointment. Normal patient cancellation in the UI is a status update to `Cancelled`, preserving history. |
+## Appointments
 
-The list accepts `page`, `pageSize`, `status=Booked|Completed|Cancelled`, `doctorId`, `q`, and `sort=scheduledAtAsc|scheduledAtDesc`. `X-Pagination` is a JSON object.
+| Method   | Path                | Access        | Purpose                                                                                                                            |
+| -------- | ------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/appointments`     | Signed in     | List appointments. Patients receive only their own history; administrators receive the operational list.                           |
+| `GET`    | `/appointments/:id` | Signed in     | Read one appointment, subject to the same role boundary.                                                                           |
+| `POST`   | `/appointments`     | Signed in     | Book an available future slot. A patient ID is inferred for patients; administrators supply `patientId`.                           |
+| `PUT`    | `/appointments/:id` | Signed in     | Reschedule, update, or cancel a visible appointment. Supply the complete appointment request.                                      |
+| `DELETE` | `/appointments/:id` | Administrator | Hard-delete an appointment record. Patient cancellation in the UI is a `PUT` status transition to `Cancelled`, preserving history. |
+
+The list accepts `page`, `pageSize`, `status=Booked|Completed|Cancelled`, `doctorId`, `q`, `from`, `to`, and `sort=scheduledAtAsc|scheduledAtDesc`. `X-Pagination` is a JSON object.
 
 Booking example:
 

@@ -45,19 +45,22 @@ function createPostgresAuditStore(pool) {
 // development process cannot grow without limit.
 function createMemoryAuditStore({ maxEvents = 500 } = {}) {
   const events = [];
+  let nextId = 1;
   return {
     async append(event) {
-      events.push({ ...event, id: events.length + 1, occurredAt: new Date().toISOString() });
+      events.push({ ...event, id: nextId++, occurredAt: new Date().toISOString() });
       if (events.length > maxEvents) events.splice(0, events.length - maxEvents);
     },
     async search(filters, { page, pageSize }) {
+      const fromMs = filters.from ? Date.parse(filters.from) : null;
+      const toMs = filters.to ? Date.parse(filters.to) : null;
       const matches = events.filter((event) =>
         (!filters.action || event.action === filters.action) &&
         (!filters.result || event.result === filters.result) &&
         (!filters.actor || event.actor === filters.actor) &&
         (!filters.targetType || event.targetType === filters.targetType) &&
-        (!filters.from || event.occurredAt >= filters.from) &&
-        (!filters.to || event.occurredAt < filters.to)
+        (fromMs === null || Date.parse(event.occurredAt) >= fromMs) &&
+        (toMs === null || Date.parse(event.occurredAt) < toMs)
       ).reverse();
       return { items: matches.slice((page - 1) * pageSize, page * pageSize).map((event) => ({ ...event })), pagination: { page, pageSize, total: matches.length, totalPages: Math.max(1, Math.ceil(matches.length / pageSize)) } };
     },

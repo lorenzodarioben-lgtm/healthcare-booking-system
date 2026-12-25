@@ -68,6 +68,13 @@ function requireAuthentication(authService) {
   };
 }
 
+// For public routes that can say a little more to someone who is signed in. A missing
+// token is anonymous; a token that is present must still be valid.
+function optionalAuthentication(authService, enabled = true) {
+  const required = requireAuthentication(authService);
+  return (req, res, next) => (enabled && req.get("authorization") ? required(req, res, next) : next());
+}
+
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.auth || !roles.includes(req.auth.role)) return next(new AppError({ code: "FORBIDDEN", message: "You do not have permission for this action", status: 403 }));
@@ -75,4 +82,4 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { createAuthService, requireAuthentication, requireRole };
+module.exports = { createAuthService, optionalAuthentication, requireAuthentication, requireRole };

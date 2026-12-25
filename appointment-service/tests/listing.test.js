@@ -29,3 +29,12 @@ test("appointment time windows reject reversed and unbounded-range requests", ()
   assert.equal(reversed.success, false);
   assert.equal(oversized.success, false);
 });
+
+test("doctorId filtering matches only row.doctorId and never leaks an appointment whose own id matches", () => {
+  const rows = [
+    { id: 3, doctorId: 1, patientName: "Wrong Doctor Visit", specialist: "GP", date: "2030-01-01T09:00:00.000Z", status: "Booked" },
+    { id: 8, doctorId: 3, patientName: "Right Doctor Visit", specialist: "Cardiology", date: "2030-01-02T09:00:00.000Z", status: "Booked" }
+  ];
+  const result = pageResult(rows, { page: 1, pageSize: 20, doctorId: 3, sort: "scheduledAtAsc" }, { searchFields: ["patientName", "specialist"], sortFields: { scheduledAtAsc: "date" }, defaultSort: "date" });
+  assert.deepEqual(result.items.map((row) => row.id), [8]);
+});

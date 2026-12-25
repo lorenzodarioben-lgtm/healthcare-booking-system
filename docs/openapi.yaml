@@ -6,6 +6,11 @@ info:
 servers:
   - url: http://localhost:30007
 paths:
+  /auth/status:
+    get:
+      summary: Return whether local authentication and session storage are configured
+      responses:
+        "200": { description: Authentication status }
   /auth/register:
     post:
       summary: Register a patient and return a bearer token
@@ -17,14 +22,10 @@ paths:
               $ref: "#/components/schemas/Registration"
       responses:
         "201":
-          {
-            description: Registered,
-            content:
-              {
-                application/json:
-                  { schema: { $ref: "#/components/schemas/LoginResponse" } },
-              },
-          }
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "409": { $ref: "#/components/responses/Conflict" }
   /auth/login:
@@ -33,31 +34,40 @@ paths:
       requestBody:
         required: true
         content:
-          {
-            application/json:
-              { schema: { $ref: "#/components/schemas/Login" } },
-          }
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Login"
       responses:
         "200":
-          {
-            description: Authenticated,
-            content:
-              {
-                application/json:
-                  { schema: { $ref: "#/components/schemas/LoginResponse" } },
-              },
-          }
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/verify:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Verify the current bearer token
+      responses:
+        "200": { description: Valid token metadata }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /auth/me:
     get:
       security: [{ bearerAuth: [] }]
-      summary: Return the caller role and scoped patient ID
+      summary: Return the caller email, role, scoped patient ID, and full name
       responses:
         "200": { description: Current identity }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/logout:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Revoke the current token session when Redis sessions are enabled
+      responses:
+        "204": { description: Session revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /doctors:
     get:
-      summary: Browse clinicians
+      summary: Browse clinicians (public projection without staff notes)
       parameters:
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/PageSize" }
@@ -67,81 +77,135 @@ paths:
             in: query,
             schema: { type: string, maxLength: 120 },
           }
+        - {
+            name: sort,
+            in: query,
+            schema:
+              { type: string, enum: [nameAsc, nameDesc], default: nameAsc },
+          }
       responses:
         "200":
-          {
-            description: Clinicians,
-            headers: { X-Pagination: { schema: { type: string } } },
-            content:
-              {
-                application/json:
-                  {
-                    schema:
-                      {
-                        type: array,
-                        items: { $ref: "#/components/schemas/Doctor" },
-                      },
-                  },
-              },
-          }
+          description: Clinicians
+          headers:
+            X-Pagination: { schema: { type: string } }
+            X-Cache: { schema: { type: string, enum: [HIT, MISS, BYPASS] } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PublicDoctor" }
     post:
       security: [{ bearerAuth: [] }]
       summary: Add a clinician (administrator only)
       requestBody:
-        {
-          required: true,
-          content:
-            {
-              application/json:
-                { schema: { $ref: "#/components/schemas/Doctor" } },
-            },
-        }
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DoctorRequest" }
       responses:
-        "201": { description: Created }
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Doctor" }
         "403": { $ref: "#/components/responses/Forbidden" }
-  /doctors/{id}/availability:
+  /doctors/{id}:
     get:
-      summary: Read weekly clinician availability
+      summary: Read one clinician (administrators also receive staff notes)
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "200":
-          {
-            description: Weekly slots,
-            content:
-              {
-                application/json:
-                  {
-                    schema:
-                      {
-                        type: array,
-                        items:
-                          { $ref: "#/components/schemas/AvailabilitySlot" },
-                      },
-                  },
-              },
-          }
+          description: Clinician
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicDoctor" }
+        "404": { description: Clinician not found }
+  /doctors/{id}/availability:
+    get:
+      summary: Read weekly clinician availability windows
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Weekly slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AvailabilitySlot" }
     put:
       security: [{ bearerAuth: [] }]
-      summary: Replace availability (administrator only)
-      parameters: [{ $ref: "#/components/parameters/Id" }]
+      summary: Replace availability windows (administrator only)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - {
+            name: timeZone,
+            in: query,
+            required: false,
+            schema: { type: string, maxLength: 64 },
+            description: Optional IANA time zone (e.g. Australia/Melbourne),
+          }
       requestBody:
-        {
-          required: true,
-          content:
-            {
-              application/json:
-                {
-                  schema:
-                    {
-                      type: array,
-                      items: { $ref: "#/components/schemas/AvailabilitySlot" },
-                    },
-                },
-            },
-        }
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "#/components/schemas/AvailabilitySlot" }
       responses:
         "200": { description: Updated }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /doctors/{id}/openings:
+    get:
+      summary: List real bookable slots for one clinician over a bounded date window
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - {
+            name: duration,
+            in: query,
+            schema: { type: integer, minimum: 15, maximum: 120, default: 30 },
+          }
+        - {
+            name: excludeAppointmentId,
+            in: query,
+            schema: { type: integer, minimum: 1 },
+            description: Optional visit ID to exclude when rescheduling (requires owner or admin token),
+          }
+      responses:
+        "200": { description: Daily slot availability }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { description: Clinician or excluded visit not found }
+  /openings:
+    get:
+      summary: Return the next real bookable openings for up to 30 clinicians
+      parameters:
+        - {
+            name: doctorIds,
+            in: query,
+            required: true,
+            schema:
+              { type: string, pattern: '^[1-9]\d{0,8}(,[1-9]\d{0,8}){0,29}$' },
+          }
+        - {
+            name: duration,
+            in: query,
+            schema: { type: integer, minimum: 15, maximum: 120, default: 30 },
+          }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - {
+            name: perDoctor,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 12, default: 3 },
+          }
+      responses:
+        "200": { description: Next openings per clinician }
+        "400": { $ref: "#/components/responses/ValidationError" }
+  /specialists:
+    get:
+      summary: Simplified specialist directory projection
+      responses:
+        "200": { description: Specialists list }
   /appointments:
     get:
       security: [{ bearerAuth: [] }]
@@ -154,45 +218,45 @@ paths:
             in: query,
             schema: { type: string, enum: [Booked, Completed, Cancelled] },
           }
-      responses:
-        "200":
-          {
-            description: Appointments,
-            content:
+        - { name: doctorId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - {
+            name: sort,
+            in: query,
+            schema:
               {
-                application/json:
-                  {
-                    schema:
-                      {
-                        type: array,
-                        items: { $ref: "#/components/schemas/Appointment" },
-                      },
-                  },
+                type: string,
+                enum: [scheduledAtAsc, scheduledAtDesc],
+                default: scheduledAtAsc,
               },
           }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Appointments
+          headers:
+            X-Pagination: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Appointment" }
     post:
       security: [{ bearerAuth: [] }]
       summary: Book an available future appointment
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
-        {
-          required: true,
-          content:
-            {
-              application/json:
-                { schema: { $ref: "#/components/schemas/AppointmentRequest" } },
-            },
-        }
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppointmentRequest" }
       responses:
         "201":
-          {
-            description: Booked,
-            content:
-              {
-                application/json:
-                  { schema: { $ref: "#/components/schemas/Appointment" } },
-              },
-          }
+          description: Booked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
         "409": { $ref: "#/components/responses/Conflict" }
   /appointments/{id}:
     get:
@@ -200,24 +264,36 @@ paths:
       summary: Read a role-scoped appointment
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { description: Appointment }
+        "200":
+          description: Appointment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
         "404": { description: Not found or not visible to the caller }
     put:
       security: [{ bearerAuth: [] }]
       summary: Reschedule, update, or cancel a visible appointment
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody:
-        {
-          required: true,
-          content:
-            {
-              application/json:
-                { schema: { $ref: "#/components/schemas/AppointmentRequest" } },
-            },
-        }
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppointmentRequest" }
       responses:
-        "200": { description: Updated }
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
         "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      security: [{ bearerAuth: [] }]
+      summary: Delete an appointment (administrator only)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Appointment not found }
   /audit-events:
     get:
       security: [{ bearerAuth: [] }]
@@ -227,8 +303,16 @@ paths:
         indexed column; there is no wildcard, prefix, free-text, or caller-supplied ordering.
         Unknown filter values return 400. Pagination is returned in X-Pagination.
       parameters:
-        - { $ref: "#/components/parameters/Page" }
-        - { $ref: "#/components/parameters/PageSize" }
+        - {
+            name: page,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 200, default: 1 },
+          }
+        - {
+            name: pageSize,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 25 },
+          }
         - {
             name: action,
             in: query,
@@ -263,21 +347,13 @@ paths:
           }
       responses:
         "200":
-          {
-            description: Audit events,
-            headers: { X-Pagination: { schema: { type: string } } },
-            content:
-              {
-                application/json:
-                  {
-                    schema:
-                      {
-                        type: array,
-                        items: { $ref: "#/components/schemas/AuditEvent" },
-                      },
-                  },
-              },
-          }
+          description: Audit events
+          headers: { X-Pagination: { schema: { type: string } } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AuditEvent" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -285,37 +361,95 @@ paths:
     get:
       security: [{ bearerAuth: [] }]
       summary: List patient records (administrator only)
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - {
+            name: sort,
+            in: query,
+            schema:
+              { type: string, enum: [nameAsc, nameDesc], default: nameAsc },
+          }
       responses:
-        "200": { description: Patients }
+        "200":
+          description: Patients
+          headers: { X-Pagination: { schema: { type: string } } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Patient" }
         "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create a patient record without credentials (administrator only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /patients/{id}:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Read one patient record (administrator only)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Patient
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Patient not found }
+  /stats:
+    get:
+      summary: Appointment counts by status
+      responses:
+        "200": { description: Summary counts }
+  /cache/status:
+    get:
+      summary: Bounded Redis cache connectivity status
+      responses:
+        "200": { description: Cache status }
+  /rate-limit/status:
+    get:
+      summary: Bounded rate-limit configuration and state
+      responses:
+        "200": { description: Rate-limit status }
   /health:
     get:
-      summary: Service and database health
+      summary: Service and dependency health
       responses:
-        {
-          "200": { description: Healthy },
-          "503": { description: Database unavailable },
-        }
+        "200": { description: Healthy }
+        "503": { description: Database unavailable }
   /ready:
     get:
       summary: Database-backed readiness probe
       responses:
-        { "200": { description: Ready }, "503": { description: Not ready } }
+        "200": { description: Ready }
+        "503": { description: Not ready }
   /live:
     get:
       summary: Process liveness probe
-      responses: { "200": { description: Alive } }
+      responses:
+        "200": { description: Alive }
   /metrics:
     get:
       summary: Prometheus metrics
       responses:
-        {
-          "200":
-            {
-              description: Metrics,
-              content: { text/plain: { schema: { type: string } } },
-            },
-        }
+        "200":
+          description: Metrics
+          content:
+            text/plain:
+              schema: { type: string }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -330,31 +464,23 @@ components:
         the key with a different body returns 409 IDEMPOTENCY_KEY_REUSED. Only successful responses
         are stored, and stored keys expire after IDEMPOTENCY_TTL_SECONDS.
       schema:
-        {
-          type: string,
-          minLength: 8,
-          maxLength: 128,
-          pattern: "^[A-Za-z0-9_.:-]+$",
-        }
+        type: string
+        minLength: 8
+        maxLength: 128
+        pattern: "^[A-Za-z0-9_.:-]+$"
     Id:
-      {
-        name: id,
-        in: path,
-        required: true,
-        schema: { type: integer, minimum: 1 },
-      }
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
     Page:
-      {
-        name: page,
-        in: query,
-        schema: { type: integer, minimum: 1, default: 1 },
-      }
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
     PageSize:
-      {
-        name: pageSize,
-        in: query,
-        schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
-      }
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
   responses:
     ValidationError: { description: Invalid request }
     Unauthorized: { description: Valid bearer token required }
@@ -407,15 +533,16 @@ components:
         email: { type: string, format: email }
         password: { type: string, minLength: 12 }
         phone: { type: string, maxLength: 40 }
-        dateOfBirth: { type: string, format: date }
+        dateOfBirth:
+          oneOf:
+            - { type: string, format: date }
+            - { type: string, maxLength: 0 }
     Login:
       type: object
       required: [email, password]
       properties:
-        {
-          email: { type: string, format: email },
-          password: { type: string, minLength: 8 },
-        }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
     LoginResponse:
       type: object
       required: [token, tokenType, expiresIn, user]
@@ -424,49 +551,84 @@ components:
         tokenType: { const: Bearer }
         expiresIn: { type: string }
         user:
-          {
-            type: object,
-            properties:
-              {
-                email: { type: string },
-                role: { enum: [patient, admin, doctor] },
-              },
-          }
-    Doctor:
+          type: object
+          properties:
+            email: { type: string }
+            role: { enum: [patient, admin, doctor] }
+    PatientRequest:
+      type: object
+      required: [fullName, email]
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email }
+        phone: { type: string, maxLength: 40 }
+        dateOfBirth:
+          oneOf:
+            - { type: string, format: date }
+            - { type: string, maxLength: 0 }
+        notes: { type: string, maxLength: 2000 }
+    Patient:
+      allOf:
+        - $ref: "#/components/schemas/PatientRequest"
+        - type: object
+          required: [id]
+          properties: { id: { type: integer, minimum: 1 } }
+    DoctorRequest:
       type: object
       required: [fullName, specialty, location]
       properties:
-        id: { type: integer }
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        specialty: { type: string, minLength: 2, maxLength: 120 }
+        location: { type: string, minLength: 2, maxLength: 160 }
+        availableDays: { type: array, items: { type: string } }
+        notes: { type: string, maxLength: 2000 }
+    PublicDoctor:
+      type: object
+      required: [id, fullName, specialty, location, availableDays, timeZone]
+      properties:
+        id: { type: integer, minimum: 1 }
         fullName: { type: string }
         specialty: { type: string }
         location: { type: string }
         availableDays: { type: array, items: { type: string } }
-        notes: { type: string }
+        timeZone: { type: string, maxLength: 64 }
+    Doctor:
+      allOf:
+        - $ref: "#/components/schemas/PublicDoctor"
+        - type: object
+          properties: { notes: { type: string, maxLength: 2000 } }
     AvailabilitySlot:
       type: object
       required: [dayOfWeek, startTime, endTime]
       properties:
-        {
-          dayOfWeek: { type: integer, minimum: 0, maximum: 6 },
-          startTime: { type: string, pattern: '^\\d{2}:\\d{2}(:\\d{2})?$' },
-          endTime: { type: string, pattern: '^\\d{2}:\\d{2}(:\\d{2})?$' },
-        }
+        dayOfWeek: { type: integer, minimum: 0, maximum: 6 }
+        startTime: { type: string, pattern: '^\d{2}:\d{2}(:\d{2})?$' }
+        endTime: { type: string, pattern: '^\d{2}:\d{2}(:\d{2})?$' }
     AppointmentRequest:
       type: object
       required: [patientName, specialist, date]
       properties:
+        id: { type: integer, minimum: 1 }
         patientName: { type: string }
         specialist: { type: string }
         date: { type: string, format: date-time }
-        patientId: { type: integer }
-        doctorId: { type: integer }
+        patientId: { type: integer, minimum: 1 }
+        doctorId: { type: integer, minimum: 1 }
         startAt: { type: string, format: date-time }
         endAt: { type: string, format: date-time }
         status: { enum: [Booked, Completed, Cancelled] }
         notes: { type: string }
     Appointment:
-      allOf:
-        - $ref: "#/components/schemas/AppointmentRequest"
-        - type: object
-          required: [id]
-          properties: { id: { type: integer } }
+      type: object
+      required: [id, patientName, specialist, date, status, notes]
+      properties:
+        id: { type: integer, minimum: 1 }
+        patientName: { type: string }
+        specialist: { type: string }
+        date: { type: string, format: date-time }
+        patientId: { type: [integer, "null"] }
+        doctorId: { type: [integer, "null"] }
+        startAt: { type: [string, "null"], format: date-time }
+        endAt: { type: [string, "null"], format: date-time }
+        status: { enum: [Booked, Completed, Cancelled] }
+        notes: { type: string }

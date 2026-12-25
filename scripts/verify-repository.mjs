@@ -6,20 +6,24 @@ import { readRuntimeConfig } from "../appointment-service/src/config/env.js";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const targets = [
+  "appointment-service/server.js",
   "appointment-service/src",
   "appointment-service/tests",
+  "notification-service/server.js",
   "notification-service/src",
   "notification-service/tests",
+  "scripts",
 ];
 
-function filesBelow(directory) {
-  const absolute = join(root, directory);
+function filesBelow(target) {
+  const absolute = join(root, target);
   if (!existsSync(absolute)) return [];
+  if (target.endsWith(".js") || target.endsWith(".mjs")) return [target];
   return readdirSync(absolute, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
-      ? filesBelow(join(directory, entry.name))
-      : entry.name.endsWith(".js")
-        ? [join(directory, entry.name)]
+      ? filesBelow(join(target, entry.name))
+      : entry.name.endsWith(".js") || entry.name.endsWith(".mjs")
+        ? [join(target, entry.name)]
         : [],
   );
 }
@@ -64,8 +68,11 @@ const secretMarkers = [
   /AKIA[0-9A-Z]{16}/,
   /(?:ghp|github_pat)_[A-Za-z0-9_]{20,}/,
 ];
+const binaryPattern = /\.(?:png|jpe?g|webp|avif|woff2?|ico|gif|pdf|zip|tgz)$/i;
 for (const file of tracked) {
+  if (binaryPattern.test(file)) continue;
   const fullPath = join(root, file);
+  if (!existsSync(fullPath)) continue;
   const content = readFileSync(fullPath, "utf8");
   if (secretMarkers.some((marker) => marker.test(content)))
     throw new Error(

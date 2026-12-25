@@ -1,0 +1,1786 @@
+/* ==========================================================================
+   HARBOUR HEALTH — PATIENT EXPERIENCE
+   Direction C evolved: The arched aperture onto Melbourne's bay, where the
+   arch rim itself is the brass-in-ink daylight dial and the paper field
+   quietly turns to dusk after 6:45 pm.
+   ========================================================================== */
+
+.patient-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Shared editorial header */
+.site-header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  max-width: var(--max-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px var(--gutter);
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.2vw, 30px);
+}
+
+.site-nav a,
+.site-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  font-size: 0.94rem;
+  font-weight: 500;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  position: relative;
+}
+
+.site-nav a::after,
+.site-nav-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-mid) var(--ease-out);
+}
+
+.site-nav a:hover::after,
+.site-nav-btn:hover::after,
+.site-nav a[aria-current="page"]::after,
+.site-nav-btn[aria-selected="true"]::after {
+  transform: scaleX(1);
+}
+
+.site-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 12px 4px 5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule);
+  background: var(--paper-elevated);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-chip-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--rail);
+  color: var(--paper);
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ==========================================================================
+   HERO — DIRECTION C EVOLVED (ARCHED APERTURE + RIM DIAL)
+   ========================================================================== */
+
+.hero-stage {
+  --hero-bg: var(--paper);
+  --hero-fg: var(--ink);
+  --hero-muted: var(--muted);
+  --hero-rule: var(--rule);
+  --hero-surface: var(--paper-elevated);
+  --hero-btn-bg: var(--jade);
+  --hero-btn-fg: var(--paper-elevated);
+
+  position: relative;
+  background: var(--hero-bg);
+  color: var(--hero-fg);
+  border-bottom: 1px solid var(--hero-rule);
+  transition:
+    background-color var(--dur-light) var(--ease-settle),
+    color var(--dur-light) var(--ease-settle),
+    border-color var(--dur-light) var(--ease-settle);
+}
+
+.hero-stage[data-night="true"] {
+  --hero-bg: #07221d;
+  --hero-fg: #faf8f1;
+  --hero-muted: #b6cfc5;
+  --hero-rule: rgba(174, 237, 202, 0.22);
+  --hero-surface: #0c312a;
+  --hero-btn-bg: #ffad68;
+  --hero-btn-fg: #092f2a;
+}
+
+.hero-stage[data-night="true"] :focus-visible {
+  box-shadow: var(--focus-ring-dark);
+}
+
+.hero-stage .btn-primary {
+  background: var(--hero-btn-bg);
+  color: var(--hero-btn-fg);
+}
+
+.hero-stage .btn-primary:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.hero-stage .btn-link,
+.hero-stage .hero-signin-btn {
+  color: var(--hero-fg);
+}
+
+.hero-stage[data-night="true"] .hero-signin-btn:hover {
+  background: rgba(174, 237, 202, 0.14);
+}
+
+.hero-inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: clamp(6px, 1.5vh, 18px) var(--gutter) 0;
+  display: grid;
+  grid-template-rows: auto auto auto;
+}
+
+/* Editorial heading band — always on solid paper/dusk, zero collision with photo */
+.hero-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+  align-items: end;
+  gap: clamp(16px, 3vw, 48px);
+  padding-bottom: clamp(14px, 2.2vh, 26px);
+}
+
+.hero-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2.85rem, 6.2vw, 5.25rem);
+  line-height: 0.94;
+  letter-spacing: -0.032em;
+  font-variation-settings: "opsz" 72;
+  text-wrap: balance;
+}
+
+.hero-title em {
+  font-style: italic;
+  font-weight: 380;
+}
+
+.hero-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 14px;
+  padding-bottom: 6px;
+}
+
+.hero-lead p {
+  margin: 0;
+  max-width: 28ch;
+  font-size: clamp(0.98rem, 1.25vw, 1.12rem);
+  line-height: 1.45;
+  color: var(--hero-muted);
+}
+
+.hero-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+/* Monumental arch aperture with engraved rim dial */
+.aperture-stage {
+  position: relative;
+  width: min(100%, 960px);
+  margin: 0 auto;
+  padding-top: clamp(26px, 3.6vw, 44px);
+}
+
+.aperture-rim-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.aperture-rim-hit {
+  pointer-events: stroke;
+  cursor: grab;
+  touch-action: none;
+}
+
+.aperture-rim-hit:active {
+  cursor: grabbing;
+}
+
+.aperture-sun-handle {
+  pointer-events: all;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 80ms ease-out;
+}
+
+.aperture-sun-handle:active {
+  cursor: grabbing;
+}
+
+.aperture-frame {
+  position: relative;
+  width: calc(100% - clamp(44px, 6.8vw, 84px));
+  margin: 0 auto;
+  aspect-ratio: 1.92 / 1;
+  max-height: clamp(270px, 47vh, 455px);
+  border-radius: 50% 50% 0 0 / 98% 98% 0 0;
+  overflow: hidden;
+  background: #d9c5a9;
+  border: 1px solid var(--hero-rule);
+  border-bottom: 0;
+}
+
+.room-plates {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #d9c5a9;
+}
+
+.room-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: opacity;
+}
+
+.room-plate img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 56%;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Architectural daylight instrument foot */
+.daylight-foot {
+  border-top: 1px solid var(--hero-rule);
+  background: var(--hero-bg);
+  transition: background-color var(--dur-light) var(--ease-settle), border-color var(--dur-light) var(--ease-settle);
+}
+
+.daylight-foot-inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 14px var(--gutter) 16px;
+  display: grid;
+  grid-template-columns: auto minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: clamp(16px, 3vw, 40px);
+}
+
+.daylight-readout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 190px;
+}
+
+.daylight-clock {
+  font-family: var(--font-serif);
+  font-weight: 420;
+  font-size: clamp(1.8rem, 2.5vw, 2.35rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variation-settings: "opsz" 40;
+  white-space: nowrap;
+}
+
+.daylight-clock small {
+  font-size: 0.56em;
+  letter-spacing: 0;
+  margin-left: 0.14em;
+}
+
+.daylight-meta {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: var(--hero-muted);
+  letter-spacing: 0.01em;
+}
+
+/* Engraved horizontal precision scale */
+.daylight-scale-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.daylight-slider-track {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.daylight-scale-svg {
+  width: 100%;
+  height: 28px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.daylight-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  z-index: 2;
+}
+
+.daylight-range:focus-visible + .daylight-scale-svg {
+  outline: 2px solid var(--sun);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.daylight-anchors {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.daylight-anchor-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--hero-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.daylight-anchor-btn:hover {
+  color: var(--hero-fg);
+  background: rgba(127, 150, 140, 0.12);
+}
+
+.daylight-anchor-btn[aria-pressed="true"] {
+  color: var(--hero-fg);
+  font-weight: 600;
+}
+
+.daylight-anchor-btn[aria-pressed="true"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sun);
+}
+
+.daylight-hint-tag {
+  font-size: 0.82rem;
+  color: var(--hero-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   BELOW THE FOLD — EDITORIAL CLINICIAN INDEX & CLINIC PASSAGE
+   ========================================================================== */
+
+.editorial-section {
+  max-width: var(--max-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: clamp(56px, 8vh, 96px) var(--gutter);
+  border-bottom: 1px solid var(--rule-subtle);
+}
+
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 32px;
+}
+
+.section-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2rem, 3.6vw, 3.1rem);
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  font-variation-settings: "opsz" 48;
+}
+
+.section-heading em {
+  font-style: italic;
+}
+
+.section-sub {
+  margin: 8px 0 0;
+  color: var(--muted);
+  max-width: 52ch;
+}
+
+.directory-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.directory-search {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+
+.directory-search svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.directory-search .input {
+  padding-left: 40px;
+}
+
+.specialty-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+}
+
+.chip:hover {
+  border-color: var(--jade);
+  background: var(--sage);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--jade);
+  border-color: var(--jade);
+  color: var(--paper-elevated);
+}
+
+.team-spread {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: start;
+}
+
+.team-spotlight {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.portrait {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--sage);
+  flex: none;
+}
+
+.portrait img,
+.portrait svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.portrait-sm {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.portrait-md {
+  width: 68px;
+  height: 78px;
+}
+
+.portrait-lg {
+  width: 96px;
+  height: 112px;
+}
+
+.portrait-editorial {
+  width: 100%;
+  aspect-ratio: 4 / 4.2;
+  max-height: 360px;
+  border-radius: var(--radius-lg);
+}
+
+.spotlight-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 450;
+  font-size: 1.9rem;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.spotlight-meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.spotlight-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.quick-slot-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  background: var(--paper-elevated);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--dur-fast), background-color var(--dur-fast), color var(--dur-fast);
+}
+
+.quick-slot-btn:hover {
+  background: var(--jade);
+  border-color: var(--jade);
+  color: var(--paper-elevated);
+}
+
+.clinician-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.clinician-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 12px;
+  border-bottom: 1px solid var(--rule-subtle);
+  transition: background-color var(--dur-fast) var(--ease-out);
+  cursor: pointer;
+}
+
+.clinician-row:hover {
+  background: rgba(228, 237, 223, 0.45);
+}
+
+.clinician-row[data-active="true"] {
+  background: var(--sage);
+}
+
+.clinician-row-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 450;
+  font-size: 1.32rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.clinician-row-meta {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.clinician-next-note {
+  margin: 4px 0 0;
+  font-size: 0.83rem;
+  color: var(--jade);
+  font-weight: 500;
+}
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* Clinic architectural passage */
+.clinic-passage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(24px, 4.5vw, 60px);
+  align-items: center;
+}
+
+.clinic-photo {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--rule-subtle);
+  background: #d9c5a9;
+}
+
+.clinic-photo img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.clinic-facts {
+  list-style: none;
+  margin: 24px 0 28px;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.clinic-facts li {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--rule-subtle);
+  font-size: 0.94rem;
+}
+
+.clinic-facts dt,
+.clinic-fact-label {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Site footer */
+.site-footer {
+  max-width: var(--max-width);
+  width: 100%;
+  margin: auto auto 0;
+  padding: 32px var(--gutter) 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+/* ==========================================================================
+   BOOKING FLOW — SPLIT FOLIO DESKTOP (54/46) & COMPACT MOBILE
+   ========================================================================== */
+
+.booking-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.booking-topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 14px var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.booking-topbar-exit {
+  justify-self: end;
+}
+
+.step-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+}
+
+.step-track-line {
+  width: 24px;
+  height: 1px;
+  background: var(--rule);
+}
+
+.step-item {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.step-item:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.step-item[aria-current="step"] {
+  background: var(--rail);
+  color: var(--paper-elevated);
+}
+
+.booking-folio {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
+  min-height: calc(100vh - 73px);
+}
+
+.booking-work {
+  padding: clamp(24px, 3.6vw, 48px) clamp(20px, 4vw, 56px);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.booking-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2.15rem, 3.8vw, 3.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  font-variation-settings: "opsz" 56;
+}
+
+.booking-heading em {
+  font-style: italic;
+}
+
+.clinician-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0 18px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.clinician-strip-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.clinician-strip-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 460;
+  font-size: 1.48rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.clinician-strip-meta {
+  margin: 3px 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* Mobile landscape room window with fitted maker's plaque */
+.mobile-room-card {
+  display: none;
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  aspect-ratio: 2.05 / 1;
+  background: #d9c5a9;
+  border: 1px solid var(--rule-subtle);
+}
+
+.mobile-room-plaque {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(250, 248, 241, 0.96);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  z-index: 3;
+  max-width: calc(100% - 24px);
+}
+
+.mobile-plaque-divider {
+  width: 1px;
+  height: 30px;
+  background: var(--rule);
+}
+
+.mobile-plaque-time {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* Week strip + month nav */
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calendar-month {
+  font-family: var(--font-serif);
+  font-size: 1.42rem;
+  font-weight: 450;
+  letter-spacing: -0.02em;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--sage);
+  border-color: var(--rule);
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--rule-subtle);
+}
+
+.day-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 68px;
+  padding: 8px 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  position: relative;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+}
+
+.day-cell:hover:not(:disabled) {
+  background: var(--sage);
+}
+
+.day-cell[aria-selected="true"] {
+  background: var(--rail);
+  color: var(--paper-elevated);
+}
+
+.day-cell[data-status="closed"],
+.day-cell[data-status="past"] {
+  color: var(--muted);
+  opacity: 0.56;
+}
+
+.day-cell-weekday {
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.day-cell-num {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.day-cell-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--jade);
+}
+
+.day-cell[aria-selected="true"] .day-cell-dot {
+  background: var(--sun);
+}
+
+/* Duration strip & slot groups */
+.duration-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.duration-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.duration-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule);
+  background: transparent;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.duration-btn[aria-pressed="true"] {
+  background: var(--sage);
+  border-color: var(--jade);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.slot-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.slot-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.96rem;
+}
+
+.slot-group-title {
+  font-weight: 600;
+}
+
+.slot-group-rule {
+  width: 24px;
+  height: 1px;
+  background: var(--rule);
+}
+
+.slot-group-zone {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.slot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  background: var(--paper-elevated);
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+}
+
+.slot-btn:hover:not(:disabled) {
+  border-color: var(--jade);
+  background: var(--sage);
+}
+
+.slot-btn[aria-pressed="true"] {
+  background: var(--rail);
+  border-color: var(--rail);
+  color: var(--paper-elevated);
+  font-weight: 600;
+}
+
+.booking-action-bar {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Right side of booking folio — sticky tall room + live sun arc + oversized time */
+.booking-visual {
+  position: sticky;
+  top: 0;
+  height: calc(100vh - 73px);
+  max-height: 860px;
+  border-left: 1px solid var(--rule);
+  display: grid;
+  grid-template-rows: minmax(260px, 1fr) auto;
+  background: var(--paper);
+}
+
+.booking-room-frame {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.booking-room-frame .room-plate img {
+  object-position: 54% 52%;
+}
+
+.booking-dial-foot {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 20px clamp(20px, 3vw, 36px);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.booking-dial-divider {
+  width: 1px;
+  height: 76px;
+  background: var(--rule);
+}
+
+.booking-time-display {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.booking-time-big {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2.1rem, 3.2vw, 3rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variation-settings: "opsz" 56;
+}
+
+.booking-date-sub {
+  font-size: 0.96rem;
+  color: var(--muted);
+}
+
+/* Review summary card & Auth box */
+.review-ledger {
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-ledger li {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--rule-subtle);
+  font-size: 0.95rem;
+}
+
+.review-ledger li:last-child {
+  border-bottom: 0;
+}
+
+.review-ledger-label {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.auth-card {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  background: var(--paper-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--paper-deep);
+}
+
+.auth-tab {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.auth-tab[aria-selected="true"] {
+  background: var(--paper-elevated);
+  box-shadow: var(--shadow-subtle);
+}
+
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* ==========================================================================
+   SIGNATURE ILLUSTRATED APPOINTMENT PASS & RETURNING PATIENT OVERVIEW
+   ========================================================================== */
+
+.patient-main {
+  max-width: var(--max-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: clamp(20px, 3vh, 36px) var(--gutter) 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.greeting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.greeting-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2.2rem, 4.4vw, 3.6rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  font-variation-settings: "opsz" 60;
+}
+
+.greeting-title em {
+  font-style: italic;
+}
+
+/* Confirmation signature animation */
+@keyframes horizonExtend {
+  from {
+    transform: scaleX(0);
+    opacity: 0.2;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes passReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bayUnveil {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.confirm-horizon {
+  height: 1px;
+  background: var(--jade);
+  transform-origin: left;
+  animation: horizonExtend var(--dur-spatial) var(--ease-out) both;
+}
+
+.appointment-pass {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.94fr) minmax(0, 1.06fr);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--rail);
+  color: var(--paper-elevated);
+  border: 1px solid rgba(9, 47, 42, 0.25);
+  box-shadow: 0 12px 32px rgba(9, 47, 42, 0.12);
+}
+
+.appointment-pass[data-just-confirmed="true"] {
+  animation: passReveal var(--dur-spatial) var(--ease-out) both;
+}
+
+.pass-body {
+  padding: clamp(22px, 3vw, 34px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  background: var(--rail);
+}
+
+.pass-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(250, 248, 241, 0.82);
+}
+
+.pass-confirmed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--mint);
+}
+
+.pass-date {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2rem, 3.4vw, 2.85rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  font-variation-settings: "opsz" 48;
+}
+
+.pass-time {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.35rem, 2vw, 1.7rem);
+  font-weight: 400;
+  color: rgba(250, 248, 241, 0.94);
+}
+
+.pass-clinician {
+  margin: 10px 0 0;
+  font-size: 0.96rem;
+  color: rgba(250, 248, 241, 0.86);
+}
+
+.pass-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding-top: 6px;
+}
+
+.pass-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(250, 248, 241, 0.56);
+  background: transparent;
+  color: var(--paper-elevated);
+  font-weight: 500;
+  font-size: 0.92rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.pass-btn-outline:hover {
+  background: rgba(250, 248, 241, 0.12);
+  border-color: var(--paper-elevated);
+}
+
+.pass-link {
+  background: none;
+  border: 0;
+  min-height: 44px;
+  color: var(--paper-elevated);
+  text-decoration: underline;
+  text-underline-offset: 0.28em;
+  cursor: pointer;
+  font-size: 0.94rem;
+}
+
+.pass-link:hover {
+  color: var(--sun);
+}
+
+.pass-art {
+  position: relative;
+  min-height: 240px;
+  background: #e6d7bd;
+  overflow: hidden;
+}
+
+.appointment-pass[data-just-confirmed="true"] .pass-art {
+  animation: bayUnveil var(--dur-light) var(--ease-settle) 90ms both;
+}
+
+.pass-art picture,
+.pass-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 45%;
+}
+
+/* Overview two-column section */
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(28px, 4.5vw, 56px);
+  align-items: start;
+}
+
+.overview-heading {
+  margin: 0 0 18px;
+  font-family: var(--font-serif);
+  font-weight: 420;
+  font-size: clamp(1.55rem, 2.4vw, 2.05rem);
+  letter-spacing: -0.025em;
+}
+
+.visit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.visit-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 6px;
+  border-bottom: 1px solid var(--rule-subtle);
+}
+
+.visit-date-col {
+  padding-right: 16px;
+  border-right: 1px solid var(--rule-subtle);
+}
+
+.visit-date-wd {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.visit-date-md {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  line-height: 1.15;
+}
+
+.visit-row-main strong {
+  display: block;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.visit-row-sub {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.care-team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.care-team-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule-subtle);
+}
+
+/* Inline reschedule workspace */
+.manage-panel {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: clamp(20px, 3vw, 32px);
+  background: var(--paper-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.compare-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.compare-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.compare-box[data-proposed="true"] {
+  background: var(--sage);
+  border-color: var(--jade);
+}
+
+.empty-state {
+  padding: 36px 28px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--rule);
+  background: var(--paper-elevated);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.empty-state h2,
+.empty-state h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 420;
+  font-size: 1.6rem;
+}
+
+.empty-state p {
+  margin: 0;
+  color: var(--muted);
+  max-width: 52ch;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (1366x768, 1024, 768, 390x844, 320)
+   ========================================================================== */
+
+@media (max-height: 820px) and (min-width: 900px) {
+  .site-header {
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+  .hero-masthead {
+    padding-bottom: 10px;
+  }
+  .hero-title {
+    font-size: clamp(2.5rem, 5.1vw, 4.1rem);
+  }
+  .aperture-frame {
+    max-height: clamp(240px, 43vh, 360px);
+  }
+  .daylight-foot-inner {
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+}
+
+@media (max-width: 960px) {
+  .booking-folio {
+    grid-template-columns: 1fr;
+  }
+  .booking-visual {
+    display: none;
+  }
+  .mobile-room-card {
+    display: block;
+  }
+  .team-spread,
+  .clinic-passage,
+  .overview-grid {
+    grid-template-columns: 1fr;
+  }
+  .team-spotlight {
+    position: static;
+  }
+  .appointment-pass {
+    grid-template-columns: 1fr;
+  }
+  .pass-art {
+    order: -1;
+    aspect-ratio: 2.3 / 1;
+    min-height: 160px;
+  }
+}
+
+.portal-mobile-tabs {
+  display: none;
+}
+
+.calendar-month-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.calendar-month-jump {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 720px) {
+  .portal-mobile-tabs {
+    display: flex;
+  }
+  .site-nav {
+    display: none;
+  }
+  .site-header-book {
+    display: none;
+  }
+  .hero-masthead {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding-bottom: 16px;
+  }
+  .hero-title {
+    font-size: clamp(2.6rem, 12vw, 3.6rem);
+  }
+  .hero-lead {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .hero-cta-row {
+    justify-content: flex-start;
+  }
+  .aperture-stage {
+    padding-top: 22px;
+  }
+  .aperture-frame {
+    width: calc(100% - 30px);
+    aspect-ratio: 1.45 / 1;
+    max-height: 300px;
+  }
+  .daylight-foot-inner {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .daylight-hint-tag {
+    text-align: left;
+  }
+  .daylight-anchors {
+    font-size: 0.78rem;
+  }
+  .booking-topbar {
+    grid-template-columns: 1fr auto;
+    row-gap: 10px;
+  }
+  .booking-topbar .step-track {
+    grid-column: 1 / -1;
+    justify-content: center;
+    order: 3;
+  }
+  .slot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form-row-2,
+  .compare-times {
+    grid-template-columns: 1fr;
+  }
+  .clinician-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .clinician-row-action {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .visit-row {
+    grid-template-columns: 80px minmax(0, 1fr);
+  }
+  .visit-row-action {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 350px) {
+  .slot-grid {
+    grid-template-columns: 1fr;
+  }
+  .day-cell {
+    min-height: 54px;
+    padding: 4px 1px;
+  }
+  .day-cell-weekday {
+    font-size: 0.68rem;
+  }
+  .day-cell-num {
+    font-size: 1.05rem;
+  }
+  .week-strip {
+    gap: 2px;
+  }
+  .booking-work {
+    padding: 18px 14px;
+  }
+  .step-track {
+    gap: 4px;
+    font-size: 0.82rem;
+  }
+  .step-item {
+    padding: 5px 9px;
+  }
+  .step-track-line {
+    width: 12px;
+  }
+}
+
+/* Print stylesheet — turns the illustrated appointment pass into a keepsake */
+@media print {
+  body {
+    background: #fff;
+    color: #092f2a;
+  }
+  .site-header,
+  .site-footer,
+  .portal-mobile-tabs,
+  .manage-panel,
+  .notice,
+  .greeting-row,
+  .pass-actions,
+  .overview-grid,
+  .booking-topbar,
+  .no-print {
+    display: none !important;
+  }
+  .appointment-pass {
+    box-shadow: none;
+    border: 1.5px solid #093d34;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

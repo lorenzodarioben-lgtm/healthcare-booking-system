@@ -19,18 +19,16 @@ spec:
       containers:
         - name: grafana
           image: grafana/grafana:11.3.0
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
           env:
             - name: GF_SECURITY_ADMIN_USER
-              value: admin
+              value: replace-with-grafana-admin
             - name: GF_SECURITY_ADMIN_PASSWORD
-              value: admin
+              value: replace-with-grafana-password
             - name: GF_AUTH_ANONYMOUS_ENABLED
-              value: "true"
-            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
-              value: Viewer
+              value: "false"
           readinessProbe:
             httpGet:
               path: /api/health

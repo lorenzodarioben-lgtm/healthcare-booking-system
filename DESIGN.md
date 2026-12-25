@@ -1,61 +1,45 @@
 # Design System
 
-## Theme
+## Theme — Harbour Health
 
-A restrained clinical product interface designed for calm, trustworthy, and efficient care workflows.
+Harbour Health is a calm Melbourne bay-side clinical interface anchored around one unifying idea: **time becomes light**.
 
-Use a light neutral canvas, quiet teal actions, and a dark navigation rail reserved for authenticated workspaces.
+* **Patient surfaces (`index.html`):** Warm architectural paper (`#FAF8F1`), deep bay ink (`#092F2A`), quiet jade actions (`#095348`), sage selection tints (`#E4EDDF`), and apricot daylight markers (`#FFAD68`). On the opening hero, the Melbourne clinic room is framed through a semicircular architectural arch whose outer hairline rim serves as the daylight dial (`8:30 am` to `8:30 pm` Melbourne time); past `6:45 pm`, the surrounding field settles once into evening dusk (`#07221D`) with warm paper ink so contrast never passes through an illegible mid-tone.
+* **Appointment pass:** Confirmed bookings resolve across a drawn horizon rule into a deep evergreen pass (`#093D34`) paired with the Melbourne bay linocut print, selectable typography, RFC 5545 `.ics` export, and a clean print stylesheet.
+* **Staff operations (`/admin.html`):** A completely separate document and bundle featuring an evergreen navigation rail (`#093D34`), desk-diary ruled calendar grid, sticky clinician headers, and an integrated right-hand visit details inspector.
+* **Booking Observatory (`/observatory.html`):** A separate optional engineering showcase set against deep bay night (`#041E19`), pairing a bevelled isometric optical glass tile with mint (`#AEEDCA`) and apricot (`#FFAD68`) request trajectories and a deterministic, reversible timeline player.
 
 ## Foundations
 
-* Use a system sans-serif typeface with a compact, readable product scale.
-* Define colour and interface tokens using OKLCH values in the frontend stylesheets.
-* Use corner radii between 8px and 12px.
-* Define surfaces primarily through 1px borders.
-* Keep shadows subtle, tight, and functional.
-* Communicate state through text labels and supporting icons or dots, never through colour alone.
-* Maintain consistent spacing, alignment, and visual hierarchy across patient and administrative workflows.
+* **Typography:** Self-hosted subsetted variable **Newsreader** (optical sizing `14–72`, regular + italic) for editorial headlines, dates, and oversized clocks, paired with self-hosted **Hanken Grotesk** (`400–700`, tabular numerals for times and schedules) for controls, forms, and dense operational tables.
+* **Colour tokens:** Defined in `frontend/src/styles/tokens.css` with OKLCH values and tested hex fallbacks, plus explicit semantic tokens for booked, completed, cancelled, warning, and destructive states.
+* **Geometry and elevation:** 1px structural rules (`#C0CAC0`), disciplined radii (`6px`–`14px`, pill radii reserved for small controls and primary hero pills), and flat surfaces. Optical glass is reserved exclusively for the Booking Observatory.
+* **Clinician representation:** Dr Mei Chen uses the dedicated portrait asset; other fictional clinicians use individualized architectural arch-and-sun monograms drawn from the clinic palette rather than cloned photos or generic grey circles.
 
 ## Components
 
 ### Buttons
 
-* **Primary:** Teal-filled buttons for the main action within a workflow.
-* **Secondary:** Outlined buttons for alternative or supporting actions.
+* **Primary:** Jade-filled buttons (`#095348`) for main workflow actions, switching to apricot with dark bay ink on dark surfaces.
+* **Secondary:** Outlined warm-paper buttons for supporting actions.
 * **Quiet:** Low-emphasis text buttons for non-primary controls.
-* **Danger:** Explicitly styled buttons for destructive or consequential actions.
-* Use clear action-oriented labels.
-* Provide visible hover, focus, disabled, loading, and pressed states.
+* **Danger:** Explicitly styled buttons for cancellations and irreversible operations.
+* All common interactive controls maintain a minimum 44px touch target height and clear hover, focus, disabled, and loading states.
 
 ### Forms
 
-* Display persistent, visible labels for every control.
-* Use a minimum interactive height of 44px.
-* Provide clearly visible keyboard focus indicators.
-* Place contextual instructions near the relevant field.
-* Present validation errors next to the affected control and explain how to correct them.
-* Do not rely on placeholder text as a replacement for a label.
-* Make required and optional fields clear before submission.
+* Display persistent, visible labels and `autocomplete` hints for every control.
+* Use a minimum interactive height of 44px and high-contrast keyboard focus rings (`:focus-visible`).
+* Place contextual instructions near the relevant field and associate validation errors directly with affected controls.
 
 ### Statuses
 
-* Represent booked, completed, and cancelled appointments with readable text badges.
-* Pair colour with a label and supporting icon or dot.
-* Maintain sufficient contrast across every status state.
-* Use consistent status language throughout the patient portal and administrative workspace.
-
-### Panels
-
-* Use a single, flat surface with a 1px outline.
-* Avoid unnecessary nesting and decorative card layers.
-* Group content according to user tasks rather than visual decoration.
-* Use headings, spacing, and dividers to communicate structure.
-* Reserve shadows for cases where elevation communicates meaningful interaction or hierarchy.
+* Represent `Booked` (rendered as `Confirmed` where appropriate without implying message delivery), `Completed`, and `Cancelled` visits with readable text pills pairing colour with a dot/icon and clear text label.
 
 ## Accessibility
 
 Target WCAG 2.2 Level AA practices as a practical engineering standard.
 
-Use semantic landmarks and heading structure, complete keyboard access, visible focus indicators, properly associated labels, accessible `aria-live` feedback, sufficient colour contrast, non-colour-only status communication, understandable validation messages, and reduced-motion alternatives.
+The interface uses semantic landmarks, skip navigation, logical heading hierarchy, genuine links and buttons, keyboard-accessible tabs and range instruments, focus-trapped modals with Escape handling and focus restoration (reserved strictly for consequential confirmations), `aria-live` status announcements, textual transcripts for Observatory replays, non-drag rescheduling alongside pointer drag, and full `prefers-reduced-motion` support.
 
-Automated and manual accessibility checks should support development, but the implementation does not claim formal accessibility certification or compliance.
+Automated and manual accessibility checks inform development, without claiming formal accessibility certification or compliance.

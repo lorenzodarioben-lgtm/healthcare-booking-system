@@ -8,13 +8,7 @@ export const LIMITS = {
   defaultDurationSeconds: 30,
 };
 
-const LOCAL_HOSTS = new Set([
-  "localhost",
-  "127.0.0.1",
-  "::1",
-  "[::1]",
-  "0.0.0.0",
-]);
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 function hostOf(url) {
   // The bracketed IPv6 form must be tried first, or the leading "[" is taken as a host.
@@ -94,6 +88,49 @@ export function nextOccurrence(now, dayOfWeek, minDaysAhead) {
   return new Date(start.getTime() + shift * 86400000);
 }
 
+function wallClockOffsetMs(instantMs, timeZone) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+      .formatToParts(new Date(instantMs))
+      .map((part) => [part.type, part.value]),
+  );
+  const wallUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour),
+    Number(parts.minute),
+  );
+  return wallUtc - Math.floor(instantMs / 60000) * 60000;
+}
+
+function clinicInstant(dayUtcMs, minutes, timeZone = "UTC") {
+  const local = dayUtcMs + minutes * 60000;
+  if (!timeZone || timeZone === "UTC") return new Date(local);
+  try {
+    const candidates = [
+      wallClockOffsetMs(local - 86400000, timeZone),
+      wallClockOffsetMs(local + 86400000, timeZone),
+    ]
+      .map((offset) => local - offset)
+      .sort((a, b) => a - b);
+    const exact = candidates.find(
+      (instant) => instant + wallClockOffsetMs(instant, timeZone) === local,
+    );
+    return new Date(exact ?? candidates[0]);
+  } catch {
+    return new Date(local);
+  }
+}
+
 // Maps a per-iteration sequence number onto a distinct 15-minute slot inside the
 // clinician's published availability, walking forward a week at a time once a day is
 // full. Two virtual users therefore never request the same clinician and time, so the
@@ -103,6 +140,7 @@ export function bookingSlot(
   availability,
   now = Date.now(),
   durationMinutes = 15,
+  timeZone = "UTC",
 ) {
   if (!availability) return null;
   const opens = toMinutes(availability.startTime);
@@ -113,8 +151,10 @@ export function bookingSlot(
   const weekOffset = Math.floor(sequence / slotsPerDay);
   const slotIndex = sequence % slotsPerDay;
   const day = nextOccurrence(now, availability.dayOfWeek, 7 + weekOffset * 7);
-  const startAt = new Date(
-    day.getTime() + (opens + slotIndex * durationMinutes) * 60000,
+  const startAt = clinicInstant(
+    day.getTime(),
+    opens + slotIndex * durationMinutes,
+    timeZone,
   );
   const endAt = new Date(startAt.getTime() + durationMinutes * 60000);
   return { startAt: startAt.toISOString(), endAt: endAt.toISOString() };

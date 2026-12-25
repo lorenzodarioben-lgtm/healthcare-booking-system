@@ -17,7 +17,8 @@ $Region       = "australia-southeast1"
 $Zone         = "australia-southeast1-a"
 $ClusterName  = "healthcare-cluster"
 $DockerHubUser = "REPLACE_DOCKERHUB_USER"
-$Tag          = "v1"
+$Domain        = "REPLACE_DOMAIN"
+$Tag           = "v1"
 $ManifestDir  = $PSScriptRoot
 
 Write-Host "== 1. Authenticate and select project =="
@@ -51,9 +52,10 @@ Write-Host "== 4. Substitute the image placeholder in the manifests =="
 # Writes rendered copies into a .rendered folder so the source manifests stay clean.
 $rendered = Join-Path $ManifestDir ".rendered"
 New-Item -ItemType Directory -Force -Path $rendered | Out-Null
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false
 Get-ChildItem -Path $ManifestDir -Filter "*.yaml" | ForEach-Object {
-  (Get-Content -Raw $_.FullName).Replace("REPLACE_DOCKERHUB_USER", $DockerHubUser) |
-    Set-Content -Encoding utf8 (Join-Path $rendered $_.Name)
+  $content = (Get-Content -Raw $_.FullName).Replace("REPLACE_DOCKERHUB_USER", $DockerHubUser).Replace("REPLACE_DOMAIN", $Domain)
+  [System.IO.File]::WriteAllText((Join-Path $rendered $_.Name), $content, $utf8NoBom)
 }
 Write-Host "Rendered manifests written to $rendered"
 Write-Host "NOTE: also set real Secret values in 02-config-and-secrets.yaml (or create Secrets out-of-band) before applying."

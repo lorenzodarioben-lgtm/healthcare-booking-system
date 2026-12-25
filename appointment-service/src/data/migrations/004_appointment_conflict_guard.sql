@@ -12,7 +12,12 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'appointments_clinician_no_overlap') THEN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'appointments_clinician_no_overlap'
+      AND conrelid = 'appointments'::regclass
+  ) THEN
     ALTER TABLE appointments
       ADD CONSTRAINT appointments_clinician_no_overlap
       EXCLUDE USING gist (

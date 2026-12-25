@@ -2,10 +2,11 @@
 
 ## Product boundary
 
-The frontend has two intentional entry points:
+The frontend has three distinct, separately bundled entry points:
 
 - `/` is the patient self-service workspace: registration, sign-in, clinician discovery, availability, booking, rescheduling, cancellation, and history.
-- `/admin.html` is the administrator workspace: clinician and availability management, patient list access, appointment operations, and runtime status.
+- `/admin.html` is the administrator workspace: clinician and availability management, patient list access, appointment operations, audit review, and runtime status.
+- `/observatory.html` is an optional read-only engineering replay showing concurrency, idempotency, outbox delivery, and correlation trace mechanics.
 
 This is a UX boundary, not the sole security control. The backend places the patient ID in the signed token at registration and filters appointment reads and writes against that identity. Administrator-only routes require the `admin` role.
 
@@ -61,4 +62,4 @@ A background pass claims pending events with `SELECT ... FOR UPDATE SKIP LOCKED`
 
 A publish failure schedules an exponential retry (`OUTBOX_RETRY_BASE_SECONDS` doubling to `OUTBOX_RETRY_MAX_SECONDS`). After `OUTBOX_MAX_ATTEMPTS` the event becomes `failed` and stops being retried, but stays in `appointment_events` so it can be inspected. `healthcare_outbox_events_total{outcome}` and `healthcare_outbox_events{status}` report delivery outcomes using fixed label vocabularies only.
 
-Stored and reported failure reasons are reduced to fixed tokens (`unavailable`, `unreachable`, `rejected_credentials`, `disabled`). Broker driver messages are never persisted, logged, or returned, because they are unbounded and can embed the broker URL and its credentials.
+Stored outbox failure reasons are reduced to fixed tokens (`unavailable`, `rejected`, `disabled`), while broker connection diagnostics report `unreachable`, `rejected_credentials`, `unavailable`, or `disabled`. Broker driver messages are never persisted, logged, or returned, because they are unbounded and can embed the broker URL and its credentials.

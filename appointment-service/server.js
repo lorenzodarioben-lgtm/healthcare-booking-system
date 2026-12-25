@@ -4,6 +4,7 @@ const { createPool } = require("./src/data/database");
 const { runMigrations } = require("./src/data/migrator");
 const { seedDevelopmentData } = require("./src/data/seed");
 const { readRuntimeConfig } = require("./src/config/env");
+const { configureHttpServer, createGracefulShutdown, installShutdownHandlers } = require("./src/http-lifecycle");
 
 function createProductionApp() {
   const config = readRuntimeConfig(process.env);
@@ -15,22 +16,24 @@ function createProductionApp() {
 
 async function startServer() {
   const { app, config, pool } = createProductionApp();
-  await runMigrations(pool);
+  if (config.migrations.runOnStartup) await runMigrations(pool);
+  else console.log("Database migrations are disabled for this API process");
   if (config.environment !== "production") await seedDevelopmentData(pool);
+  await app.locals.warmRuntime?.();
   const dispatcher = app.locals.outboxDispatcher;
   dispatcher.start();
-  const server = app.listen(config.port, () => {
+  const server = configureHttpServer(app.listen(config.port, () => {
     console.log(`Appointment service listening on port ${config.port}`);
-  });
+  }));
 
   // Stopping between delivery passes is safe: outbox claims are transaction-scoped
   // row locks, so an interrupted pass rolls back rather than stranding an event.
-  const shutdown = () => {
-    dispatcher.stop();
-    server.close(() => pool.end().catch(() => {}));
-  };
-  process.once("SIGTERM", shutdown);
-  process.once("SIGINT", shutdown);
+  const shutdown = createGracefulShutdown({
+    server,
+    stop: () => app.locals.closeRuntime?.(),
+    close: () => pool.end()
+  });
+  installShutdownHandlers(shutdown);
   return server;
 }
 

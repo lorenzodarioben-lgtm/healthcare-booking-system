@@ -58,6 +58,18 @@ spec:
               value: postgres
             - name: DB_PORT
               value: "5432"
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
       containers:
         - name: appointment-service
           image: appointment-service:latest
@@ -98,14 +110,16 @@ spec:
                 configMapKeyRef:
                   name: appointment-config
                   key: ENV
+            - name: CORS_ORIGIN
+              value: http://localhost:30080
+            - name: TRUST_PROXY
+              value: "true"
             - name: DB_HOST
               value: postgres
             - name: DB_PORT
               value: "5432"
             - name: DB_NAME
               value: healthcare
-            - name: NOTIFICATION_URL
-              value: http://notification-service:4000
             - name: RABBITMQ_ENABLED
               value: "true"
             - name: RABBITMQ_USER
@@ -156,8 +170,14 @@ spec:
             limits:
               cpu: "500m"
               memory: "256Mi"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+      volumes:
+        - name: tmp
+          emptyDir: {}

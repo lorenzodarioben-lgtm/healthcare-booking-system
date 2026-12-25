@@ -2,11 +2,13 @@ const { createPostgresIdempotencyStore } = require("./idempotency-store");
 const { createPostgresAuditStore } = require("./audit-store");
 const { createPostgresOutbox } = require("./outbox");
 const { withTransaction } = require("./transaction");
+const { CLINIC_TIME_ZONE, LEGACY_TIME_ZONE } = require("../domain/clinic-time");
 
 // Namespace for pg_advisory_xact_lock so clinician schedule locks cannot collide
 // with any other advisory lock the database may use.
 const CLINICIAN_SCHEDULE_LOCK_NAMESPACE = 8471;
 const ACCOUNT_REGISTRATION_LOCK_NAMESPACE = 8472;
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 const CONFLICT_SQL = `SELECT 1 FROM appointments WHERE doctor_id = $1 AND status <> 'Cancelled'
   AND start_at < $3 AND end_at > $2 AND ($4::int IS NULL OR id <> $4) LIMIT 1`;
@@ -44,13 +46,21 @@ function appointmentFromRow(row) {
   };
 }
 
+// node-postgres reads a DATE column as local midnight. The API contract is a plain
+// calendar date, and an account registered without one reports an empty string.
+function calendarDate(value) {
+  if (!value) return "";
+  if (!(value instanceof Date)) return String(value);
+  return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0")].join("-");
+}
+
 function patientFromRow(row) {
   return {
     id: row.id,
     fullName: row.full_name ?? row.fullName,
     email: row.email,
     phone: row.phone,
-    dateOfBirth: row.date_of_birth ?? row.dateOfBirth,
+    dateOfBirth: calendarDate(row.date_of_birth ?? row.dateOfBirth),
     notes: row.notes
   };
 }
@@ -65,7 +75,8 @@ function doctorFromRow(row) {
     availableDays: Array.isArray(availableDays)
       ? availableDays
       : String(availableDays).split(",").map((day) => day.trim()).filter(Boolean),
-    notes: row.notes
+    notes: row.notes,
+    timeZone: row.schedule_time_zone ?? row.timeZone ?? LEGACY_TIME_ZONE
   };
 }
 
@@ -80,8 +91,17 @@ function createPostgresRepositories(pool) {
     outbox,
     audit: createPostgresAuditStore(pool),
     appointments: {
-      async list() {
-        const result = await pool.query("SELECT * FROM appointments ORDER BY date ASC, id ASC");
+      async list(query = {}) {
+        const conditions = [];
+        const params = [];
+        const push = (clause, value) => { params.push(value); conditions.push(clause.replace("?", `$${params.length}`)); };
+        if (query.patientId !== undefined && query.patientId !== null) push("patient_id = ?", Number(query.patientId));
+        if (query.doctorId !== undefined && query.doctorId !== null) push("doctor_id = ?", Number(query.doctorId));
+        if (query.status) push("status = ?", query.status);
+        if (query.from) push("COALESCE(start_at, date) >= ?", query.from);
+        if (query.to) push("COALESCE(start_at, date) < ?", query.to);
+        const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+        const result = await pool.query(`SELECT * FROM appointments ${where} ORDER BY date ASC, id ASC`, params);
         return result.rows.map(appointmentFromRow);
       },
       async findById(id) {
@@ -108,7 +128,7 @@ function createPostgresRepositories(pool) {
           await lockClinicianSlot(client, values, id);
           const result = await client.query(
             `UPDATE appointments SET patient_name = $1, specialist = $2, date = $3, status = $4, notes = $5, patient_id = $6, doctor_id = $7, start_at = $8, end_at = $9,
-             cancelled_at = CASE WHEN $4 = 'Cancelled' THEN NOW() ELSE NULL END WHERE id = $10 RETURNING *`,
+             cancelled_at = CASE WHEN $4 = 'Cancelled' THEN NOW() ELSE NULL END WHERE id = $10 AND status = 'Booked' RETURNING *`,
             [values.patientName, values.specialist, values.date, values.status, values.notes, values.patientId || null, values.doctorId || null, values.startAt || null, values.endAt || null, id]
           );
           return result.rows[0] ? appointmentFromRow(result.rows[0]) : null;
@@ -129,6 +149,12 @@ function createPostgresRepositories(pool) {
       async hasConflict(doctorId, startAt, endAt, excludeId = null) {
         const result = await pool.query(CONFLICT_SQL, [doctorId, startAt, endAt, excludeId]);
         return result.rowCount > 0;
+      },
+      // Occupied intervals only. Nothing about the visit or its patient leaves here.
+      async busyBetween(doctorIds, from, to, excludeId = null) {
+        const result = await pool.query(`SELECT doctor_id AS "doctorId", start_at AS "startAt", end_at AS "endAt" FROM appointments
+          WHERE doctor_id = ANY($1::int[]) AND status <> 'Cancelled' AND start_at < $3 AND end_at > $2 AND ($4::int IS NULL OR id <> $4)`, [doctorIds, from, to, excludeId]);
+        return result.rows;
       }
     },
     patients: {
@@ -139,11 +165,21 @@ function createPostgresRepositories(pool) {
     doctors: {
       async list() { const result = await pool.query("SELECT * FROM doctors ORDER BY full_name ASC"); return result.rows.map(doctorFromRow); },
       async findById(id) { const result = await pool.query("SELECT * FROM doctors WHERE id = $1", [id]); return result.rows[0] ? doctorFromRow(result.rows[0]) : null; },
-      async create(values) { const result = await pool.query("INSERT INTO doctors (full_name, specialty, location, available_days, notes) VALUES ($1,$2,$3,$4,$5) RETURNING *", [values.fullName, values.specialty, values.location, values.availableDays.join(","), values.notes]); return doctorFromRow(result.rows[0]); }
+      async create(values) { const result = await pool.query("INSERT INTO doctors (full_name, specialty, location, available_days, notes, schedule_time_zone) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *", [values.fullName, values.specialty, values.location, values.availableDays.join(","), values.notes, CLINIC_TIME_ZONE]); return doctorFromRow(result.rows[0]); }
     },
     availability: {
       async listForDoctor(doctorId) { const result = await pool.query("SELECT day_of_week AS \"dayOfWeek\", start_time::text AS \"startTime\", end_time::text AS \"endTime\" FROM doctor_availability WHERE doctor_id = $1 ORDER BY day_of_week, start_time", [doctorId]); return result.rows; },
-      async replaceForDoctor(doctorId, slots) { const client = await pool.connect(); try { await client.query("BEGIN"); await client.query("DELETE FROM doctor_availability WHERE doctor_id = $1", [doctorId]); for (const slot of slots) await client.query("INSERT INTO doctor_availability (doctor_id, day_of_week, start_time, end_time) VALUES ($1,$2,$3,$4)", [doctorId, slot.dayOfWeek, slot.startTime, slot.endTime]); await client.query("COMMIT"); } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); } return slots; }
+      // timeZone is only written when the caller names one, so saving hours never
+      // silently changes which clock an existing schedule is read on.
+      async replaceForDoctor(doctorId, slots, timeZone = null) {
+        return withTransaction(pool, async (client) => {
+          await client.query("DELETE FROM doctor_availability WHERE doctor_id = $1", [doctorId]);
+          for (const slot of slots) await client.query("INSERT INTO doctor_availability (doctor_id, day_of_week, start_time, end_time) VALUES ($1,$2,$3,$4)", [doctorId, slot.dayOfWeek, slot.startTime, slot.endTime]);
+          const days = WEEKDAYS.filter((_, index) => slots.some((slot) => slot.dayOfWeek === (index + 1) % 7));
+          await client.query("UPDATE doctors SET available_days = $2, schedule_time_zone = COALESCE($3, schedule_time_zone), updated_at = NOW() WHERE id = $1", [doctorId, days.join(","), timeZone]);
+          return slots;
+        });
+      }
     },
     users: {
       async findByEmail(email) { const result = await pool.query("SELECT * FROM users WHERE LOWER(email) = LOWER($1)", [email]); return result.rows[0] ? userFromRow(result.rows[0]) : null; },
