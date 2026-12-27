@@ -11,6 +11,10 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 
+USER 0
+RUN apk upgrade --no-cache
+USER 101
+
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
