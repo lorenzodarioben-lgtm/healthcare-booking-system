@@ -1,6 +1,4 @@
 node_modules
-dist
-tests
-test-results
-playwright-report
-*.log
+npm-debug.log
+.env
+coverage

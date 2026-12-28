@@ -1,6 +1,5 @@
 const { z } = require("zod");
 const { ACTIONS, TARGET_TYPES } = require("../application/audit");
-const { daysBetween, isTimeZone, parseLocalDate } = require("../domain/clinic-time");
 
 const AUDIT_ACTIONS = Object.values(ACTIONS);
 const AUDIT_TARGET_TYPES = Object.values(TARGET_TYPES);
@@ -53,7 +52,7 @@ const schedulingRequestSchema = appointmentRequestSchema
       scheduleValues.some((value) => value === undefined)
     ) {
       context.addIssue({
-        code: "custom",
+        code: z.ZodIssueCode.custom,
         message: "doctorId, startAt and endAt must be supplied together",
         path: ["doctorId"],
       });
@@ -64,7 +63,7 @@ const schedulingRequestSchema = appointmentRequestSchema
       new Date(appointment.startAt) >= new Date(appointment.endAt)
     ) {
       context.addIssue({
-        code: "custom",
+        code: z.ZodIssueCode.custom,
         message: "endAt must be later than startAt",
         path: ["endAt"],
       });
@@ -96,7 +95,7 @@ const appointmentListQuerySchema = z
   .superRefine((query, context) => {
     if (query.from && query.to && new Date(query.from) >= new Date(query.to)) {
       context.addIssue({
-        code: "custom",
+        code: z.ZodIssueCode.custom,
         message: "from must be earlier than to",
         path: ["from"],
       });
@@ -108,7 +107,7 @@ const appointmentListQuerySchema = z
         APPOINTMENT_MAX_RANGE_DAYS * 86400000
     ) {
       context.addIssue({
-        code: "custom",
+        code: z.ZodIssueCode.custom,
         message: `from and to must span at most ${APPOINTMENT_MAX_RANGE_DAYS} days`,
         path: ["to"],
       });
@@ -177,94 +176,7 @@ const doctorRequestSchema = z
   .strict();
 const doctorResponseSchema = doctorRequestSchema.extend({
   id: z.number().int().positive(),
-  timeZone: z.string().max(64).default("UTC"),
 });
-// What anyone may see without signing in. Operational notes are written by staff for
-// staff, so the public projection has no field for them.
-const publicDoctorResponseSchema = doctorResponseSchema
-  .omit({ notes: true })
-  .strip();
-const timeZoneSchema = z
-  .string()
-  .trim()
-  .max(64)
-  .refine(isTimeZone, { message: "must be an IANA time zone" });
-const availabilityWriteQuerySchema = z
-  .object({ timeZone: timeZoneSchema.optional() })
-  .strict();
-const OPENINGS_MAX_RANGE_DAYS = 42;
-const localDateSchema = z
-  .string()
-  .refine((value) => parseLocalDate(value) !== null, {
-    message: "must be a calendar date, YYYY-MM-DD",
-  });
-const durationSchema = z.coerce
-  .number()
-  .int()
-  .min(15)
-  .max(120)
-  .refine((value) => value % 15 === 0, {
-    message: "must be a multiple of 15 minutes",
-  })
-  .default(30);
-const doctorOpeningsQuerySchema = z
-  .object({
-    from: localDateSchema.optional(),
-    to: localDateSchema.optional(),
-    duration: durationSchema,
-    excludeAppointmentId: z.coerce.number().int().positive().optional(),
-  })
-  .strict()
-  .superRefine((query, context) => {
-    if (!query.to) return;
-    const span = query.from ? daysBetween(query.from, query.to) : null;
-    if (span === null || span < 0 || span >= OPENINGS_MAX_RANGE_DAYS) {
-      context.addIssue({
-        code: "custom",
-        message: `to needs a from, and must be within ${OPENINGS_MAX_RANGE_DAYS} days of it`,
-        path: ["to"],
-      });
-    }
-  });
-const nextOpeningsQuerySchema = z
-  .object({
-    doctorIds: z
-      .string()
-      .regex(/^[1-9]\d{0,8}(,[1-9]\d{0,8}){0,29}$/, "must be up to 30 comma-separated positive ids")
-      .transform((value) => [...new Set(value.split(",").map(Number))]),
-    duration: durationSchema,
-    from: dateTimeSchema.optional(),
-    perDoctor: z.coerce.number().int().min(1).max(12).default(3),
-  })
-  .strict();
-const openingSchema = z.object({
-  startAt: z.string().datetime(),
-  endAt: z.string().datetime(),
-});
-const doctorOpeningsResponseSchema = z.object({
-  doctorId: z.number().int().positive(),
-  timeZone: z.string(),
-  today: z.string(),
-  durationMinutes: z.number().int(),
-  cadenceMinutes: z.number().int(),
-  hoursPublished: z.boolean(),
-  days: z.array(
-    z.object({
-      date: z.string(),
-      status: z.enum(["open", "full", "closed", "past"]),
-      slots: z.array(openingSchema),
-    }),
-  ),
-});
-const nextOpeningsResponseSchema = z.array(
-  z.object({
-    doctorId: z.number().int().positive(),
-    timeZone: z.string(),
-    hoursPublished: z.boolean(),
-    horizonDays: z.number().int(),
-    next: z.array(openingSchema),
-  }),
-);
 const statsResponseSchema = z.object({
   total: z.number().int().nonnegative(),
   booked: z.number().int().nonnegative(),
@@ -387,22 +299,16 @@ module.exports = {
   auditEventResponseSchema,
   auditSearchQuerySchema,
   availabilitySlotSchema,
-  availabilityWriteQuerySchema,
   doctorListQuerySchema,
-  doctorOpeningsQuerySchema,
-  doctorOpeningsResponseSchema,
   doctorRequestSchema,
   doctorResponseSchema,
   idParamsSchema,
   loginRequestSchema,
   loginResponseSchema,
-  nextOpeningsQuerySchema,
-  nextOpeningsResponseSchema,
   passwordSchema,
   patientListQuerySchema,
   patientRequestSchema,
   patientResponseSchema,
-  publicDoctorResponseSchema,
   registrationRequestSchema,
   schedulingRequestSchema,
   schedulingResponseSchema,

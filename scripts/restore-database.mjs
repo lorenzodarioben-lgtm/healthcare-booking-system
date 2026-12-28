@@ -42,7 +42,6 @@ function main() {
           "postgres",
           container,
           "psql",
-          `--username=${connection.user}`,
           "--dbname=postgres",
           "--command",
           statement,
@@ -72,7 +71,6 @@ function main() {
     inputPath,
     targetDatabase,
     container,
-    clean: Boolean(options.force && !options.create),
   });
   if (command.stdinFrom) {
     const handle = openSync(command.stdinFrom, "r");

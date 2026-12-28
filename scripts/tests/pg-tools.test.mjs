@@ -176,12 +176,8 @@ test("container mode runs through the container socket and needs no password at 
     inputPath: "/tmp/out.dump",
     targetDatabase: "healthcare_restore_check",
     container: "healthcare-restore-drill",
-    clean: true,
   });
   assert.equal(restore.stdinFrom, "/tmp/out.dump");
-  assert.equal(restore.args.includes(`--username=${connection.user}`), true);
-  assert.equal(restore.args.includes("--clean"), true);
-  assert.equal(restore.args.includes("--if-exists"), true);
   assert.equal(JSON.stringify(restore).includes(connection.password), false);
 });
 

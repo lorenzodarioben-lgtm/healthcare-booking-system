@@ -3,7 +3,7 @@
 ## Implemented controls
 
 - **Identity:** local passwords are hashed with bcrypt; access tokens are HS256 JWTs with issuer/audience checks. PostgreSQL registration serialises case-insensitive email creation and writes the patient and account records in one transaction, so a concurrent sign-up cannot leave an orphan patient record.
-- **Authorization:** patients can only list, read, reschedule, or cancel appointments whose `patientId` matches their token; hard deletion (`DELETE /appointments/:id`), patient records, clinician writes, and availability writes require `admin`. Accounts with role `doctor` are refused clinic-wide appointment access until clinician-account linkage is implemented.
+- **Authorization:** patients can only list, read, update, or delete appointments whose `patientId` matches their token. Patient records, clinician writes, and availability writes require `admin`.
 - **Input handling:** Zod schemas validate route parameters, query filters, request payloads, and many public responses. PostgreSQL calls use parameterized values.
 - **Browser rendering:** dynamic patient-facing clinician and appointment text is HTML-escaped before it is placed into generated markup, so user-entered notes and directory content remain text rather than executable markup.
 - **Browser integration:** CORS permits only the request headers used by the documented browser protocol and explicitly exposes correlation, cache, pagination, and idempotency result headers.

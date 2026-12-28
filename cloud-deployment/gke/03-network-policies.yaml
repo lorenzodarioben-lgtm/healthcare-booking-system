@@ -58,9 +58,6 @@ spec:
             cidr: 35.191.0.0/16
         - podSelector:
             matchLabels:
-              app: healthcare-frontend
-        - podSelector:
-            matchLabels:
               app: prometheus
       ports:
         - protocol: TCP
@@ -82,9 +79,6 @@ spec:
         - podSelector:
             matchLabels:
               app: appointment-service
-        - podSelector:
-            matchLabels:
-              app: appointment-migrate
       ports:
         - protocol: TCP
           port: 5432
@@ -132,5 +126,22 @@ spec:
         - protocol: TCP
           port: 5672
 ---
-# notification-service consumes asynchronously from RabbitMQ; no direct HTTP
-# ingress from appointment-service is required.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-notification-from-backend
+  namespace: healthcare
+spec:
+  podSelector:
+    matchLabels:
+      app: notification-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: appointment-service
+      ports:
+        - protocol: TCP
+          port: 4000

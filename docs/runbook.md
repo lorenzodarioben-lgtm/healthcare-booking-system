@@ -65,7 +65,7 @@ docker compose logs --tail=50 rabbitmq
 curl -s localhost:14000/queue/status
 ```
 
-`appointment_events.last_error` holds a fixed token, never a driver message: `unavailable`, `rejected`, or `disabled` (while `/queue/status` reports consumer connection tokens `unreachable`, `rejected_credentials`, or `unavailable`). Once the broker recovers, pending events drain on the next pass without intervention — the retry backoff means this can take up to `OUTBOX_RETRY_MAX_SECONDS`.
+`last_error` holds a fixed token, never a driver message: `unreachable` (broker not contactable), `rejected_credentials` (bad AMQP user or password), `unavailable` (anything else). Once the broker recovers, pending events drain on the next pass without intervention — the retry backoff means this can take up to `OUTBOX_RETRY_MAX_SECONDS`.
 
 ## An event failed permanently
 

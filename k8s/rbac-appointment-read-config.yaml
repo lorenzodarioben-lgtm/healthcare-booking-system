@@ -1,13 +1,12 @@
-# Least-privilege RBAC for the appointment-service.
-# The app receives credentials via Pod env/secretKeyRef injection, so the
-# ServiceAccount disables API token automount and only documents read access
-# to the named non-sensitive appointment-config ConfigMap.
+# Applied least-privilege RBAC for the appointment-service.
+# The app still receives its runtime config through environment variables, but
+# this ServiceAccount/Role/RoleBinding documents the narrow Kubernetes API
+# access the service would need if it read ConfigMaps or Secrets directly.
 
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: appointment-service-sa
-automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -18,8 +17,7 @@ rules:
       - ""
     resources:
       - configmaps
-    resourceNames:
-      - appointment-config
+      - secrets
     verbs:
       - get
 ---

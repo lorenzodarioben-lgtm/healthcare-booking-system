@@ -6,7 +6,7 @@ metadata:
     app: healthcare-frontend
     component: frontend
 spec:
-  maxUnavailable: 1
+  minAvailable: 1
   selector:
     matchLabels:
       app: healthcare-frontend

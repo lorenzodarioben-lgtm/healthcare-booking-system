@@ -31,7 +31,7 @@ There is no Alertmanager in this project, so rules evaluate and display in the P
 
 ## Rollout order
 
-1. Apply database migrations before deploying replicas that need the new schema (GKE includes `cloud-deployment/gke/08-migrate-job.yaml`, and production API containers run with `MIGRATE_ON_STARTUP=false`). Migrations `001` through `012` install the core schema, accounts, scheduling, overlap exclusion constraint, idempotency keys, notification outbox and delivery lifecycle, correlation IDs, audit trail with search indexes, schedule consistency checks, and clinic schedule time zones.
+1. Apply database migrations before deploying replicas that need the new schema. Migrations `004` through `010` add the overlap exclusion constraint, idempotency keys, the notification outbox and its delivery lifecycle, event correlation, and the audit trail with its search indexes.
 2. Migration `004` needs the `btree_gist` extension, which requires a role permitted to run `CREATE EXTENSION`. It also fails if overlapping non-cancelled appointments already exist for a clinician; resolve those first.
 3. Roll out the notification worker before depending on event delivery.
 4. Deploy the appointment service. Each instance runs the outbox dispatcher; claims are transaction-scoped, so running several replicas is safe and a restart cannot strand an event.

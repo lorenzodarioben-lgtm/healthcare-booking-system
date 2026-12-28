@@ -1,7 +1,6 @@
 const cors = require("cors");
 const express = require("express");
 const { createAppointmentService } = require("./application/appointment-service");
-const { createOpeningsService } = require("./application/openings-service");
 const { createDirectoryService } = require("./application/directory-service");
 const { createAuthService } = require("./application/auth-service");
 const { createCache, createRateLimiter, createRedisGateway, createSessionStore } = require("./integrations/redis");
@@ -41,21 +40,13 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   const audit = createAuditRecorder(repositories.audit || createMemoryAuditStore(), observability.logger, observability.auditEvents);
   app.locals.audit = audit;
   const appointmentService = createAppointmentService({ ...repositories, dispatcher, audit, availability: repositories.availability || { listForDoctor: async () => [], replaceForDoctor: async () => [] } });
-  const openingsService = createOpeningsService({ ...repositories, availability: repositories.availability || { listForDoctor: async () => [] } });
   const directoryService = createDirectoryService({ ...repositories, audit });
   const redis = createRedisGateway(config.redis);
   const cache = createCache(redis);
   const rateLimit = createRateLimiter(redis, config.rateLimit);
   const authService = createAuthService(config.auth, repositories, createSessionStore(redis, config.redis), audit);
   const idempotencyStore = repositories.idempotency || createMemoryIdempotencyStore();
-  app.locals.warmRuntime = async () => {
-    await Promise.allSettled([redis.ping(), publisher.probe()]);
-  };
-  app.locals.closeRuntime = async () => {
-    dispatcher.stop();
-    await Promise.allSettled([redis.close(), publisher.close()]);
-  };
-  app.use(createRoutes({ appointmentService, audit, cache, directoryService, openingsService, authService, idempotencyStore, observability, rateLimit, config: { ...config, runtime: { redis, dispatcher } }, database }));
+  app.use(createRoutes({ appointmentService, audit, cache, directoryService, authService, idempotencyStore, observability, rateLimit, config: { ...config, runtime: { redis, dispatcher } }, database }));
   app.use((req, res, next) => next(Object.assign(new Error("Route not found"), { statusCode: 404, code: "NOT_FOUND" })));
   app.use(errorHandler);
   return app;

@@ -7,7 +7,7 @@
 // a running container over its local socket, which is how you back up the Compose
 // stack without PostgreSQL client tools installed on the host.
 import { execFileSync } from "node:child_process";
-import { openSync, closeSync, rmSync } from "node:fs";
+import { openSync, closeSync } from "node:fs";
 import {
   assertContainerName,
   assertWritableTarget,
@@ -30,17 +30,12 @@ function main() {
 
   if (command.stdoutTo) {
     const handle = openSync(command.stdoutTo, "w");
-    let failed = false;
     try {
       execFileSync(command.file, command.args, {
         stdio: ["ignore", handle, "inherit"],
       });
-    } catch (error) {
-      failed = true;
-      throw error;
     } finally {
       closeSync(handle);
-      if (failed) rmSync(command.stdoutTo, { force: true });
     }
   } else {
     execFileSync(command.file, command.args, {

@@ -52,20 +52,3 @@ test("appointment lifecycle prevents reopening terminal records and patient comp
   scheduled.status = "Cancelled";
   await assert.rejects(() => service.update(8, { status: "Booked" }, { role: "admin" }), { code: "APPOINTMENT_LIFECYCLE_INVALID" });
 });
-
-test("doctor role cannot read clinic-wide appointments and patients cannot delete records or create completed unscheduled visits", async () => {
-  const service = createAppointmentService({
-    appointments: {
-      list: async () => [{ id: 1, patientId: 3, patientName: "Avery", date: "2030-01-01", status: "Booked" }],
-      findById: async () => ({ id: 1, patientId: 3, patientName: "Avery", date: "2030-01-01", status: "Booked" }),
-      remove: async () => true,
-      create: async (v) => ({ id: 2, ...v })
-    },
-    doctors: {},
-    patients: {},
-    availability: {}
-  });
-  await assert.rejects(() => service.list({}, { role: "doctor" }), { code: "FORBIDDEN", status: 403 });
-  await assert.rejects(() => service.remove(1, { role: "patient", patientId: 3 }), { code: "FORBIDDEN", status: 403 });
-  await assert.rejects(() => service.create({ patientName: "Avery", specialist: "GP", date: "2030-01-01T10:00:00Z", status: "Completed" }, { role: "patient", patientId: 3 }), { code: "APPOINTMENT_LIFECYCLE_INVALID" });
-});

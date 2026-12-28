@@ -30,4 +30,4 @@ spec:
     unhealthyThreshold: 3
     type: HTTP
     requestPath: /
-    port: 8080
+    port: 80

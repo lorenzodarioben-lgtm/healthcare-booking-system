@@ -24,6 +24,24 @@ spec:
     matchLabels:
       app: healthcare-frontend
 ---
-# Single-replica workloads (notification-service, rabbitmq) intentionally do not
-# set minAvailable: 1, which would deadlock GKE node drains and upgrades. Add a
-# PDB for them only after scaling those workloads to >= 2 replicas.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service-pdb
+  namespace: healthcare
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: notification-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rabbitmq-pdb
+  namespace: healthcare
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: rabbitmq

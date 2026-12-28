@@ -40,7 +40,7 @@ export const options = {
   thresholds: {
     http_req_failed: ["rate<0.01"],
     checks: ["rate>0.99"],
-    ...(load.booking ? { booking_success: ["rate>0.99"] } : {}),
+    booking_success: ["rate>0.99"],
     "http_req_duration{endpoint:live}": ["p(95)<500"],
     "http_req_duration{endpoint:ready}": ["p(95)<750"],
     "http_req_duration{endpoint:doctors}": ["p(95)<1000"],
@@ -113,13 +113,11 @@ export function setup() {
 
   return {
     band: runBand(),
-    startedAt: Date.now(),
     email,
     password,
     token: registration.json("token"),
     clinicianId: clinician ? clinician.id : null,
     specialty: clinician ? clinician.specialty : null,
-    timeZone: clinician?.timeZone || "UTC",
     availability,
   };
 }
@@ -135,8 +133,7 @@ export default function scenario(data) {
     });
     check(ready, {
       "ready reports the database": (response) =>
-        response.status === 200 &&
-        response.json("checks.database") === "connected",
+        response.status === 200 && response.json("database") === "connected",
     });
   });
 
@@ -181,9 +178,6 @@ export default function scenario(data) {
     const slot = bookingSlot(
       sequenceFor(__VU, __ITER, data.band),
       data.availability,
-      data.startedAt,
-      15,
-      data.timeZone,
     );
     if (!slot) return;
     const booking = http.post(

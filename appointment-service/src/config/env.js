@@ -21,7 +21,6 @@ const rawEnvironmentSchema = z.object({
   DB_NAME: z.string().trim().min(1).optional().default("healthcare"),
   DB_USER: z.string().trim().min(1).optional().default("healthcare"),
   DB_PASSWORD: z.string().optional(),
-  MIGRATE_ON_STARTUP: z.enum(["true", "false"]).optional(),
   CORS_ORIGIN: z.string().url().optional().default("http://localhost:30080"),
   TRUST_PROXY: boolean(false),
   JWT_SECRET: z.string().optional(),
@@ -45,37 +44,21 @@ const rawEnvironmentSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug"]).optional().default("info")
 });
 
-const WEAK_SECRET_PATTERN = /^(healthcare|password|change-me|replace-with)/i;
-
 function readRuntimeConfig(environment) {
   const parsed = rawEnvironmentSchema.safeParse(environment);
   if (!parsed.success) throw new ConfigurationError(parsed.error.issues);
   const env = parsed.data;
   const mode = env.ENV || env.NODE_ENV;
-  const migrateOnStartup = env.MIGRATE_ON_STARTUP === undefined ? mode !== "production" : env.MIGRATE_ON_STARTUP === "true";
   const issues = [];
   if (mode === "production" && (!env.DB_PASSWORD || env.DB_PASSWORD.length < 16)) {
     issues.push({ path: ["DB_PASSWORD"], message: "must be set to a non-placeholder value of at least 16 characters in production" });
   }
-  if (env.DB_PASSWORD && WEAK_SECRET_PATTERN.test(env.DB_PASSWORD)) {
+  if (env.DB_PASSWORD && /^(healthcare|password|change-me|replace-with)/i.test(env.DB_PASSWORD)) {
     issues.push({ path: ["DB_PASSWORD"], message: "must not use a known weak or placeholder value" });
   }
   const authEnabled = Boolean(env.JWT_SECRET);
-  if (authEnabled && env.JWT_SECRET.length < 32) {
-    issues.push({ path: ["JWT_SECRET"], message: "must be at least 32 characters" });
-  }
-  if (authEnabled && WEAK_SECRET_PATTERN.test(env.JWT_SECRET)) {
-    issues.push({ path: ["JWT_SECRET"], message: "must not use a known weak or placeholder value" });
-  }
-  if (mode === "production" && !authEnabled) {
-    issues.push({ path: ["authentication"], message: "production requires configured authentication credentials" });
-  }
-  if (mode === "production" && !environment?.CORS_ORIGIN) {
-    issues.push({ path: ["CORS_ORIGIN"], message: "must be explicitly configured in production" });
-  }
-  if (mode === "production" && migrateOnStartup) {
-    issues.push({ path: ["MIGRATE_ON_STARTUP"], message: "must be false in production; run the explicit migration workload instead" });
-  }
+  if (authEnabled && env.JWT_SECRET.length < 32) issues.push({ path: ["JWT_SECRET"], message: "must be at least 32 characters" });
+  if (mode === "production" && !authEnabled) issues.push({ path: ["authentication"], message: "production requires configured authentication credentials" });
   if (issues.length) throw new ConfigurationError(issues);
   return {
     port: env.PORT,
@@ -83,7 +66,6 @@ function readRuntimeConfig(environment) {
     appName: env.APP_NAME,
     corsOrigin: env.CORS_ORIGIN,
     trustProxy: env.TRUST_PROXY,
-    migrations: { runOnStartup: migrateOnStartup },
     redis: { enabled: env.REDIS_ENABLED, url: env.REDIS_URL, sessionTtlSeconds: env.REDIS_SESSION_TTL_SECONDS },
     rateLimit: { enabled: env.RATE_LIMIT_ENABLED, maxRequests: env.RATE_LIMIT_MAX_REQUESTS, windowSeconds: env.RATE_LIMIT_WINDOW_SECONDS },
     idempotency: { enabled: env.IDEMPOTENCY_ENABLED, ttlSeconds: env.IDEMPOTENCY_TTL_SECONDS },

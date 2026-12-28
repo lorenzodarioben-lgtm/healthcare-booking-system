@@ -39,14 +39,12 @@ $Manifests = @(
 )
 
 Push-Location $K8sDir
-try {
-  foreach ($Manifest in $Manifests) {
-    Write-Host "Applying $Manifest"
-    kubectl apply -f $Manifest
-    if ($LASTEXITCODE -ne 0) { throw "kubectl apply failed for $Manifest (exit $LASTEXITCODE)" }
-  }
-} finally {
-  Pop-Location
+
+foreach ($Manifest in $Manifests) {
+  Write-Host "Applying $Manifest"
+  kubectl apply -f $Manifest
 }
 
-Write-Host "Current local stack applied. Replace placeholder Secrets in postgres-secret/auth-secret/rabbitmq-secret before starting workloads."
+Pop-Location
+
+Write-Host "Current local stack applied. No delete commands were run."

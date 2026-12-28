@@ -28,23 +28,7 @@ test("idempotency retention defaults on and stays inside a bounded window", () =
 });
 
 test("environment configuration accepts production credentials and normalises ports", () => {
-  const config = readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", JWT_SECRET: "a-long-enough-jwt-secret-for-a-production-environment", CORS_ORIGIN: "https://care.example.test", PORT: "3100", DB_PORT: "5433" });
+  const config = readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", JWT_SECRET: "a-long-enough-jwt-secret-for-a-production-environment", PORT: "3100", DB_PORT: "5433" });
   assert.equal(config.port, 3100);
   assert.equal(config.database.port, 5433);
-  assert.equal(config.migrations.runOnStartup, false);
-});
-
-test("environment configuration rejects placeholder JWT secrets, missing production CORS, and startup migrations in production", () => {
-  assert.throws(
-    () => readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", JWT_SECRET: "replace-with-a-long-random-jwt-secret", CORS_ORIGIN: "https://care.example.test" }),
-    (error) => error instanceof ConfigurationError && /JWT_SECRET/.test(error.message)
-  );
-  assert.throws(
-    () => readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", JWT_SECRET: "a-long-enough-jwt-secret-for-a-production-environment" }),
-    (error) => error instanceof ConfigurationError && /CORS_ORIGIN/.test(error.message)
-  );
-  assert.throws(
-    () => readRuntimeConfig({ NODE_ENV: "production", DB_PASSWORD: "a-secure-production-password", JWT_SECRET: "a-long-enough-jwt-secret-for-a-production-environment", CORS_ORIGIN: "https://care.example.test", MIGRATE_ON_STARTUP: "true" }),
-    (error) => error instanceof ConfigurationError && /MIGRATE_ON_STARTUP/.test(error.message)
-  );
 });

@@ -11,7 +11,6 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conname = 'appointments_scheduled_range_consistent'
-      AND conrelid = 'appointments'::regclass
   ) THEN
     ALTER TABLE appointments
       ADD CONSTRAINT appointments_scheduled_range_consistent

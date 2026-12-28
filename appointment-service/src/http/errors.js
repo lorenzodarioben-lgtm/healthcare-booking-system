@@ -47,7 +47,7 @@ function writeErrorLog(logger, mapped, req) {
   else logger.warn(fields, message);
 }
 
-function errorHandler(error, req, res, _next) {
+function errorHandler(error, req, res, next) {
   const mapped = mapError(error);
   const isProduction = req.app.locals.environment === "production";
   // Every route that refuses an authenticated caller reaches this handler, so
