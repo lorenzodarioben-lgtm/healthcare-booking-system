@@ -13,7 +13,10 @@ development and production. It complements the [API reference](api-reference.md)
   The end must be later than the start. The service then enforces future,
   15-minute slots between 15 and 120 minutes, clinician availability, and the
   caller's patient identity.
-- The administrator UI may send an appointment `id` while editing a rendered
+- Hours and free times are computed in the clinician's own time zone, so the two
+  daylight-saving Sundays offer exactly the times that exist. The list of free
+  times and the booking check share one implementation.
+- An editor may send an appointment `id` along with a rendered
   record. It is an explicit compatibility field; update authorization and the
   persisted target always come from the URL parameter, not this body field.
 
@@ -30,11 +33,24 @@ authority when requests race or maintenance scripts bypass HTTP:
 
 - Migration `004_appointment_conflict_guard.sql` uses an advisory lock and an
   exclusion constraint to prevent active appointments from overlapping for one
-  clinician.
+  clinician. It looked for its constraint by name alone, so another schema in the
+  same database could make it skip the protection. `013` puts that right, and
+  stops with an explanation if visits already overlap.
 - Migration `011_appointment_schedule_consistency.sql` permits either a fully
   unscheduled legacy row or a complete positive clinician time range. It is
   introduced as `NOT VALID`, so a deployment can clean historic data before
   validating it, while every new or changed row is protected immediately.
+
+- Migration `014_appointment_versions.sql` adds the `version` that lets an edit be
+  refused when it was made from an old copy.
+- Migration `015_idempotency_reservations.sql` lets a replayable outcome commit in
+  the same transaction as its visit, and lets another instance take over a request
+  that stalled.
+
+A booking and a change of hours both lock the clinician's row, so whichever comes
+second sees the first. Migrations run under an advisory lock: several instances
+can start together and each file is applied once, in one transaction with its
+record.
 
 Apply migrations before deploying replicas that depend on them. Do not remove
 the constraint to resolve a booking conflict; correct the source data or choose
@@ -54,6 +70,19 @@ Use the endpoints for distinct decisions:
 Redis and RabbitMQ report only `disabled`, `connected`, or `degraded` in health
 responses. Outbox counts are diagnostic: RabbitMQ unavailability does not undo a
 committed booking because events are delivered asynchronously from PostgreSQL.
+
+What happens when a part is missing:
+
+| Missing    | Effect                                                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| RabbitMQ   | Bookings succeed. Events wait in PostgreSQL and are retried a bounded number of times, then marked `failed`.            |
+| Worker     | Bookings succeed. Messages wait in the durable queue.                                                                   |
+| Redis      | Public reads continue without a cache and without rate limits. Sign-in and every signed-in route answer `503`.          |
+| PostgreSQL | `/live` stays `200`, `/ready` and data routes answer `503`. The API reconnects by itself. Retry a booking with its key. |
+
+Delivery is at least once. The worker remembers event ids in memory only, so it
+accepts a repeated event again after a restart. It records a simulated delivery;
+nothing is sent to anyone.
 
 Handled failures write a structured `http_request_failed` log record. It
 contains the normalized request/correlation ID, HTTP method, route template,
@@ -80,16 +109,16 @@ Kubernetes packages. A manifest that is valid for Docker Desktop may still need
 registry, storage class, namespace, CNI, and ingress changes for a managed
 cluster.
 
-## Optional PostgreSQL integration test
+## PostgreSQL integration tests
 
-The regular unit suite does not need a database. To execute SQL constraints and
-migrations against PostgreSQL, provide a disposable database URL:
+The unit suite does not need a database. The integration suite does, and fails
+rather than skips without one:
 
 ```bash
-TEST_DATABASE_URL=postgres://user:password@localhost:5432/healthcare_test npm run test:integration --prefix appointment-service
+TEST_DATABASE_URL=postgres://user:password@localhost:5432/postgres npm run test:integration --prefix appointment-service
 ```
 
-The test creates a random schema, applies the migrations there, verifies the
-overlap and schedule-consistency constraints, then drops that schema. The
-database role needs permission to create schemas and the `btree_gist` extension.
-Never point `TEST_DATABASE_URL` at a shared or production database.
+Each file creates its own database with a random name, applies the migrations
+there and drops it afterwards. The role needs permission to create databases and
+the `btree_gist` extension. Never point `TEST_DATABASE_URL` at a shared or
+production server. `npm run verify:phase1` provides a disposable one.

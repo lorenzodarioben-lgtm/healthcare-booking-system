@@ -13,6 +13,15 @@ function notFound(resource) {
   return new AppError({ code: "NOT_FOUND", message: `${resource} was not found`, status: 404 });
 }
 
+// The database is unreachable, shutting down, or out of connections. Callers may retry;
+// a booking retried with the same Idempotency-Key cannot be made twice.
+const DATABASE_UNAVAILABLE_CODES = new Set(["ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "EPIPE", "53300", "57P01", "57P02", "57P03", "08000", "08003", "08006"]);
+const DATABASE_UNAVAILABLE_MESSAGE = /timeout exceeded when trying to connect|connection terminated|client has encountered a connection error/i;
+
+function isDatabaseUnavailable(error) {
+  return DATABASE_UNAVAILABLE_CODES.has(error.code) || DATABASE_UNAVAILABLE_MESSAGE.test(error.message || "");
+}
+
 function mapError(error) {
   if (error instanceof AppError) return error;
   if (error.type === "entity.parse.failed") return new AppError({ code: "BAD_JSON", message: "Request body must be valid JSON", status: 400 });
@@ -24,6 +33,7 @@ function mapError(error) {
   // two apart, and no constraint or table detail reaches the response.
   if (error.code === "23P01") return new AppError({ code: "APPOINTMENT_CONFLICT", message: "The doctor already has an appointment in that time range", status: 409 });
   if (error.statusCode && error.code) return new AppError({ code: error.code, message: error.message, status: error.statusCode, fields: error.fields, expose: error.statusCode < 500 });
+  if (isDatabaseUnavailable(error)) return new AppError({ code: "DATABASE_UNAVAILABLE", message: "Database connectivity is temporarily unavailable", status: 503, expose: true, cause: error });
   return new AppError({ code: "INTERNAL_ERROR", message: "An unexpected error occurred", status: 500, cause: error });
 }
 

@@ -2,11 +2,17 @@
   "name": "healthcare-booking-system-tooling",
   "private": true,
   "scripts": {
-    "lint": "eslint appointment-service/src notification-service/src notification-service/server.js scripts/*.mjs scripts/lib scripts/tests load-tests/lib",
-    "format:check": "prettier --check docs/*.md docs/openapi.yaml load-tests/README.md .github/workflows/ci.yml package.json eslint.config.mjs scripts/*.mjs scripts/lib/*.mjs scripts/tests/*.mjs load-tests/lib/*.js load-tests/booking-load.js",
+    "lint": "eslint appointment-service/server.js appointment-service/src appointment-service/tests/integration notification-service/src notification-service/server.js scripts/*.mjs scripts/lib scripts/phase1 scripts/phase2 scripts/tests load-tests/lib",
+    "format:check": "prettier --check docs/*.md docs/openapi.yaml load-tests/README.md .github/workflows/ci.yml package.json eslint.config.mjs scripts/*.mjs scripts/lib/*.mjs \"scripts/phase1/**/*.mjs\" scripts/phase2/*.mjs scripts/tests/*.mjs load-tests/lib/*.js load-tests/booking-load.js",
     "verify:repository": "node scripts/verify-repository.mjs",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
-    "verify:backup-restore": "node scripts/verify-backup-restore.mjs"
+    "verify:backup-restore": "node scripts/verify-backup-restore.mjs",
+    "verify:phase1": "node scripts/phase1/verify.mjs",
+    "verify:fast": "node scripts/phase1/verify.mjs --fast",
+    "traces:phase1": "node scripts/phase1/verify.mjs --traces",
+    "verify:phase2": "node scripts/phase2/verify.mjs",
+    "local:env": "node scripts/local-setup.mjs env",
+    "local:access": "node scripts/local-setup.mjs access"
   },
   "devDependencies": {
     "eslint": "9.20.1",

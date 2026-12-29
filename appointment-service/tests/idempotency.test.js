@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const { createApp } = require("../src/app");
 const { createMemoryIdempotencyStore, createPostgresIdempotencyStore } = require("../src/data/idempotency-store");
-const { fingerprintOf, scopeFor } = require("../src/application/idempotency");
+const { fingerprintOf, idempotency, scopeFor } = require("../src/application/idempotency");
 
 function futureSlot(weeksAhead = 1) {
   const start = new Date();
@@ -174,4 +174,26 @@ test("the PostgreSQL store reserves with a bounded expiry and only takes over ex
 
   await store.release(reference);
   assert.match(statements.at(-1).sql, /DELETE FROM idempotency_keys .* AND response_status IS NULL/);
+});
+
+test("an outcome stored with the booking stays replayable when the response itself fails", async () => {
+  const store = createMemoryIdempotencyStore();
+  const guard = idempotency(store, { enabled: true, ttlSeconds: 60 }, "appointments.create");
+  const call = async (respond) => {
+    const headers = {};
+    let sent;
+    const finished = new Promise((resolve) => { sent = resolve; });
+    const res = { statusCode: 200, set: (name, value) => { headers[name] = value; }, status(code) { this.statusCode = code; return this; }, json(body) { sent({ status: this.statusCode, body, headers }); return this; } };
+    const req = { get: () => "lost-response-key", validated: { body: { slot: 1 } } };
+    let raised;
+    await guard(req, res, (error) => { raised = error; });
+    assert.equal(raised, undefined);
+    if (!Object.keys(headers).length) await respond(req, res);
+    return finished;
+  };
+  // The booking commits with its outcome, then the request fails before replying.
+  const failed = await call(async (req, res) => { await req.idempotency.settleWithin(null, 201, { id: 7 }); res.status(500).json({ error: {} }); });
+  assert.equal(failed.status, 500);
+  const replayed = await call(async () => assert.fail("the booking must not run twice"));
+  assert.deepEqual([replayed.status, replayed.body, replayed.headers["Idempotency-Replayed"]], [201, { id: 7 }, "true"]);
 });

@@ -1,0 +1,340 @@
+{
+  "format": "harbour-health/observatory",
+  "version": 1,
+  "stories": [
+    {
+      "id": "A",
+      "recordedAt": "2026-12-28T18:23:20.781Z",
+      "postgresql": "16.14",
+      "apiInstances": 2,
+      "overlap": "both-requests-held-at-the-schedule-lock",
+      "zone": "Australia/Melbourne",
+      "visit": {
+        "startAt": "2026-12-31T05:30:00.000Z",
+        "endAt": "2026-12-31T06:00:00.000Z"
+      },
+      "requests": [
+        {
+          "label": "request-1",
+          "actor": "patient-1",
+          "instance": "api-1",
+          "operation": "book",
+          "key": "key-1",
+          "clinician": null,
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z",
+          "sentAtMs": 3.6,
+          "settledAtMs": 30.2,
+          "outcome": {
+            "kind": "response",
+            "status": 201,
+            "code": null,
+            "replayed": false,
+            "visit": "visit-1"
+          }
+        },
+        {
+          "label": "request-2",
+          "actor": "patient-2",
+          "instance": "api-2",
+          "operation": "book",
+          "key": "key-2",
+          "clinician": null,
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z",
+          "sentAtMs": 4.2,
+          "settledAtMs": 34.3,
+          "outcome": {
+            "kind": "response",
+            "status": 409,
+            "code": "APPOINTMENT_CONFLICT",
+            "replayed": false,
+            "visit": null
+          }
+        }
+      ],
+      "activeVisits": 1,
+      "creationEvents": 1,
+      "visits": [
+        {
+          "visit": "visit-1",
+          "heldBy": "patient-1",
+          "clinician": "clinician-1",
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z"
+        }
+      ],
+      "causedBy": [
+        {
+          "visit": "visit-1",
+          "request": "request-1"
+        }
+      ],
+      "interpretation": [
+        "Either patient could have won. The one shown is whoever did in this recording.",
+        "The recorder held the clinician's schedule lock until both requests were waiting on it, so that they certainly overlapped. That wait is included in both durations.",
+        "The other patient was told of the conflict; no second visit or event was stored."
+      ],
+      "notRecorded": [
+        "Order of locks and other work inside PostgreSQL",
+        "Server-side processing times; both times on a request are the client's",
+        "Notification delivery, which happens after the booking and separately",
+        "Names, contact details, notes, tokens, real record ids and key values"
+      ]
+    },
+    {
+      "id": "B",
+      "recordedAt": "2026-12-28T18:23:20.792Z",
+      "postgresql": "16.14",
+      "apiInstances": 2,
+      "overlap": "requests-sent-one-after-another",
+      "zone": "Australia/Melbourne",
+      "visit": {
+        "startAt": "2026-12-31T05:30:00.000Z",
+        "endAt": "2026-12-31T06:00:00.000Z"
+      },
+      "requests": [
+        {
+          "label": "request-1",
+          "actor": "patient-1",
+          "instance": "api-1",
+          "operation": "book",
+          "key": "key-1",
+          "clinician": null,
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z",
+          "sentAtMs": 4.7,
+          "settledAtMs": 33.9,
+          "outcome": {
+            "kind": "connection-lost"
+          }
+        },
+        {
+          "label": "request-2",
+          "actor": "patient-1",
+          "instance": "api-2",
+          "operation": "book",
+          "key": "key-1",
+          "clinician": null,
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z",
+          "sentAtMs": 35.9,
+          "settledAtMs": 44.7,
+          "outcome": {
+            "kind": "response",
+            "status": 201,
+            "code": null,
+            "replayed": true,
+            "visit": "visit-1"
+          }
+        },
+        {
+          "label": "request-3",
+          "actor": "patient-1",
+          "instance": "api-1",
+          "operation": "book",
+          "key": "key-1",
+          "clinician": null,
+          "startAt": "2026-12-31T07:00:00.000Z",
+          "endAt": "2026-12-31T07:30:00.000Z",
+          "sentAtMs": 44.7,
+          "settledAtMs": 52.8,
+          "outcome": {
+            "kind": "response",
+            "status": 409,
+            "code": "IDEMPOTENCY_KEY_REUSED",
+            "replayed": false,
+            "visit": null
+          }
+        }
+      ],
+      "activeVisits": 1,
+      "creationEvents": 1,
+      "visits": [
+        {
+          "visit": "visit-1",
+          "heldBy": "patient-1",
+          "clinician": "clinician-1",
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z"
+        }
+      ],
+      "causedBy": [
+        {
+          "visit": "visit-1",
+          "request": "request-1"
+        }
+      ],
+      "interpretation": [
+        "A relay between the client and the API cut the connection when the answer began, so the server had finished and the client could not know.",
+        "The retry went to a different API instance, which returned the stored outcome of the first request instead of booking again.",
+        "Asking for a different time with the same key is refused, because a key stands for one intention."
+      ],
+      "notRecorded": [
+        "Order of locks and other work inside PostgreSQL",
+        "Server-side processing times; both times on a request are the client's",
+        "Notification delivery, which happens after the booking and separately",
+        "Names, contact details, notes, tokens, real record ids and key values"
+      ]
+    },
+    {
+      "id": "C",
+      "recordedAt": "2026-12-28T18:23:20.794Z",
+      "postgresql": "16.14",
+      "apiInstances": 2,
+      "overlap": "requests-sent-one-after-another",
+      "zone": "Australia/Melbourne",
+      "visit": {
+        "startAt": "2026-12-31T05:30:00.000Z",
+        "endAt": "2026-12-31T06:00:00.000Z"
+      },
+      "requests": [
+        {
+          "label": "request-1",
+          "actor": "patient-1",
+          "instance": "api-1",
+          "operation": "book",
+          "key": "key-1",
+          "clinician": "clinician-1",
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z",
+          "sentAtMs": 0.4,
+          "settledAtMs": 15.8,
+          "outcome": {
+            "kind": "response",
+            "status": 201,
+            "code": null,
+            "replayed": false,
+            "visit": "visit-1"
+          }
+        },
+        {
+          "label": "request-2",
+          "actor": "patient-2",
+          "instance": "api-1",
+          "operation": "book",
+          "key": "key-2",
+          "clinician": "clinician-1",
+          "startAt": "2026-12-31T05:45:00.000Z",
+          "endAt": "2026-12-31T06:15:00.000Z",
+          "sentAtMs": 16,
+          "settledAtMs": 26.4,
+          "outcome": {
+            "kind": "response",
+            "status": 409,
+            "code": "APPOINTMENT_CONFLICT",
+            "replayed": false,
+            "visit": null
+          }
+        },
+        {
+          "label": "request-3",
+          "actor": "patient-2",
+          "instance": "api-1",
+          "operation": "book",
+          "key": "key-3",
+          "clinician": "clinician-1",
+          "startAt": "2026-12-31T06:00:00.000Z",
+          "endAt": "2026-12-31T06:30:00.000Z",
+          "sentAtMs": 26.7,
+          "settledAtMs": 44.2,
+          "outcome": {
+            "kind": "response",
+            "status": 201,
+            "code": null,
+            "replayed": false,
+            "visit": "visit-2"
+          }
+        },
+        {
+          "label": "request-4",
+          "actor": "patient-2",
+          "instance": "api-1",
+          "operation": "book",
+          "key": "key-4",
+          "clinician": "clinician-2",
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z",
+          "sentAtMs": 44.5,
+          "settledAtMs": 62.2,
+          "outcome": {
+            "kind": "response",
+            "status": 201,
+            "code": null,
+            "replayed": false,
+            "visit": "visit-3"
+          }
+        },
+        {
+          "label": "request-5",
+          "actor": "staff-1",
+          "instance": "api-2",
+          "operation": "move",
+          "key": null,
+          "clinician": "clinician-1",
+          "startAt": "2026-12-31T05:45:00.000Z",
+          "endAt": "2026-12-31T06:15:00.000Z",
+          "sentAtMs": 62.5,
+          "settledAtMs": 69.7,
+          "outcome": {
+            "kind": "response",
+            "status": 409,
+            "code": "APPOINTMENT_CONFLICT",
+            "replayed": false,
+            "visit": null
+          }
+        }
+      ],
+      "activeVisits": 3,
+      "creationEvents": 3,
+      "visits": [
+        {
+          "visit": "visit-1",
+          "heldBy": "patient-1",
+          "clinician": "clinician-1",
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z"
+        },
+        {
+          "visit": "visit-2",
+          "heldBy": "patient-2",
+          "clinician": "clinician-1",
+          "startAt": "2026-12-31T06:00:00.000Z",
+          "endAt": "2026-12-31T06:30:00.000Z"
+        },
+        {
+          "visit": "visit-3",
+          "heldBy": "patient-2",
+          "clinician": "clinician-2",
+          "startAt": "2026-12-31T05:30:00.000Z",
+          "endAt": "2026-12-31T06:00:00.000Z"
+        }
+      ],
+      "causedBy": [
+        {
+          "visit": "visit-1",
+          "request": "request-1"
+        },
+        {
+          "visit": "visit-2",
+          "request": "request-3"
+        },
+        {
+          "visit": "visit-3",
+          "request": "request-4"
+        }
+      ],
+      "interpretation": [
+        "A visit occupies its start but not its end, so another can begin at 5:00 exactly.",
+        "The same time with a different clinician is unrelated.",
+        "The refused move left the first visit exactly where it was."
+      ],
+      "notRecorded": [
+        "Order of locks and other work inside PostgreSQL",
+        "Server-side processing times; both times on a request are the client's",
+        "Notification delivery, which happens after the booking and separately",
+        "Names, contact details, notes, tokens, real record ids and key values"
+      ]
+    }
+  ]
+}

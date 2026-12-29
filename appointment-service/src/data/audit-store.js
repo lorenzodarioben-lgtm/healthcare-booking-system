@@ -36,7 +36,8 @@ function createPostgresAuditStore(pool) {
         pool.query(COUNT_SQL, values)
       ]);
       const total = counted.rows[0].total;
-      return { items: rows.rows.map((row) => ({ ...row, occurredAt: new Date(row.occurredAt).toISOString() })), pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) } };
+      // The driver returns a BIGSERIAL as text, while the API contract is a number.
+      return { items: rows.rows.map((row) => ({ ...row, id: Number(row.id), occurredAt: new Date(row.occurredAt).toISOString() })), pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) } };
     }
   };
 }

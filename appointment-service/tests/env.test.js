@@ -32,3 +32,14 @@ test("environment configuration accepts production credentials and normalises po
   assert.equal(config.port, 3100);
   assert.equal(config.database.port, 5433);
 });
+
+test("environment configuration rejects placeholder secrets and reads booleans literally", () => {
+  assert.throws(
+    () => readRuntimeConfig({ JWT_SECRET: "replace-with-a-long-random-jwt-secret" }),
+    (error) => error instanceof ConfigurationError && /JWT_SECRET/.test(error.message)
+  );
+  assert.equal(readRuntimeConfig({ REDIS_ENABLED: "false" }).redis.enabled, false);
+  assert.equal(readRuntimeConfig({ REDIS_ENABLED: "true" }).redis.enabled, true);
+  // A plain truthiness check would read "0" or "no" as enabled.
+  assert.throws(() => readRuntimeConfig({ RATE_LIMIT_ENABLED: "0" }), ConfigurationError);
+});

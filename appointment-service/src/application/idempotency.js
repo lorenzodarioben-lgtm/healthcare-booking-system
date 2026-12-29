@@ -45,13 +45,32 @@ function idempotency(store, config = { enabled: false, ttlSeconds: 86400 }, oper
       return res.status(reservation.status).json(reservation.body);
     }
 
+    // A booking stores its replayable outcome inside its own transaction through this
+    // hook. There is then no moment at which the visit exists but the key cannot say so,
+    // whatever happens to this process or connection afterwards.
+    const held = { ...reference, token: reservation.token };
+    let settled = false;
+    req.idempotency = {
+      async settleWithin(client, status, body) {
+        if (!(await store.complete(held, status, body, client))) throw new AppError({ code: "IDEMPOTENCY_REQUEST_IN_PROGRESS", message: "A request with this Idempotency-Key is still being processed", status: 409 });
+        settled = true;
+      }
+    };
+
     // Only a successful outcome is replayable. Validation conflicts, authorization
-    // failures, and unexpected errors release the key so the caller may retry.
+    // failures, and unexpected errors release the key so the caller may retry. Release
+    // never touches a stored outcome, so an error raised while the commit was being
+    // acknowledged still leaves a committed booking replayable.
     const sendJson = res.json.bind(res);
     res.json = (body) => {
       const status = res.statusCode;
-      const settle = status >= 200 && status < 300 ? store.complete(reference, status, body) : store.release(reference);
-      Promise.resolve(settle).catch(() => {}).then(() => sendJson(body));
+      const succeeded = status >= 200 && status < 300;
+      const settle = async () => {
+        if (!succeeded) return store.release(held);
+        if (!settled) return store.complete(held, status, body);
+        return null;
+      };
+      settle().catch(() => req.log?.warn?.({ event: "idempotency_settle_failed" }, "Idempotency key could not be settled; its lease will expire")).then(() => sendJson(body));
       return res;
     };
     return next();

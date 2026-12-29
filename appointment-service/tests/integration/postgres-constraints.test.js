@@ -1,55 +1,66 @@
 const assert = require("node:assert/strict");
-const crypto = require("node:crypto");
 const test = require("node:test");
-const { Pool } = require("pg");
-const { runMigrations } = require("../../src/data/migrator");
-const { createPostgresRepositories } = require("../../src/data/postgres-repositories");
+const { addClinician, clinicDay, clinicTime, createDatabase, insertVisit } = require("./support");
 
-const integrationTest = process.env.TEST_DATABASE_URL ? test : test.skip;
+// These write straight to the table. No application check runs, so whatever is refused
+// here is refused by PostgreSQL itself.
 
-function quoteIdentifier(value) {
-  return `"${value.replace(/"/g, '""')}"`;
-}
+const day = clinicDay();
+const visit = (doctorId, from, to, status) => ({ doctorId, startAt: clinicTime(day, from), endAt: clinicTime(day, to), ...(status ? { status } : {}) });
 
-function scopedPool(pool, schema) {
-  const searchPath = `SET search_path TO ${quoteIdentifier(schema)}, public`;
-  async function connect() {
-    const client = await pool.connect();
-    await client.query(searchPath);
-    return client;
+test("PostgreSQL lets exactly one of two simultaneous overlapping inserts commit", async (context) => {
+  const { pool } = await createDatabase(context);
+  const doctorId = await addClinician(pool);
+  for (let round = 0; round < 10; round += 1) {
+    const hour = String(9 + round).padStart(2, "0");
+    const [first, second] = await Promise.all([pool.connect(), pool.connect()]);
+    try {
+      await first.query("BEGIN");
+      await second.query("BEGIN");
+      await insertVisit(first, visit(doctorId, `${hour}:00`, `${hour}:30`));
+      // The second insert has to wait for the first transaction's verdict.
+      const { rows: [{ pid }] } = await second.query("SELECT pg_backend_pid() AS pid");
+      const blocked = insertVisit(second, visit(doctorId, `${hour}:15`, `${hour}:45`)).then(() => null, (error) => error);
+      for (let waiting = false; !waiting;) waiting = (await pool.query("SELECT wait_event_type = 'Lock' AS waiting FROM pg_stat_activity WHERE pid = $1", [pid])).rows[0].waiting;
+      await first.query("COMMIT");
+      const error = await blocked;
+      assert.equal(error?.code, "23P01");
+      assert.equal(error.constraint, "appointments_clinician_no_overlap");
+      await second.query("ROLLBACK");
+    } finally { first.release(); second.release(); }
   }
-  return {
-    async query(text, parameters) {
-      const client = await connect();
-      try {
-        return await client.query(text, parameters);
-      } finally {
-        client.release();
-      }
-    },
-    connect
-  };
-}
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM appointments")).rows[0].n, 10);
+});
 
-integrationTest("PostgreSQL migrations enforce appointment overlap and schedule consistency", async (context) => {
-  const rawPool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
-  const schema = `appointment_integration_${crypto.randomUUID().replaceAll("-", "")}`;
-  const schemaIdentifier = quoteIdentifier(schema);
-  await rawPool.query(`CREATE SCHEMA ${schemaIdentifier}`);
-  context.after(async () => {
-    await rawPool.query(`DROP SCHEMA IF EXISTS ${schemaIdentifier} CASCADE`);
-    await rawPool.end();
-  });
+test("the range is half open, per clinician, and ignores cancelled visits only", async (context) => {
+  const { pool } = await createDatabase(context);
+  const doctorId = await addClinician(pool);
+  const colleague = await addClinician(pool, { name: "Dr Colleague" });
+  const conflict = { code: "23P01", constraint: "appointments_clinician_no_overlap" };
+  const { rows: [{ id }] } = await insertVisit(pool, visit(doctorId, "16:30", "17:00"));
+  await assert.rejects(() => insertVisit(pool, visit(doctorId, "16:45", "17:15")), conflict);
+  await assert.rejects(() => insertVisit(pool, visit(doctorId, "16:00", "18:00")), conflict);
+  await insertVisit(pool, visit(doctorId, "17:00", "17:30"));
+  await insertVisit(pool, visit(doctorId, "16:00", "16:30"));
+  await insertVisit(pool, visit(colleague, "16:30", "17:00"));
+  await insertVisit(pool, visit(doctorId, "16:30", "17:00", "Cancelled"));
+  await pool.query("UPDATE appointments SET status = 'Completed' WHERE id = $1", [id]);
+  await assert.rejects(() => insertVisit(pool, visit(doctorId, "16:30", "17:00")), conflict, "a completed visit still occupies its time");
+  await pool.query("UPDATE appointments SET status = 'Cancelled' WHERE id = $1", [id]);
+  await insertVisit(pool, visit(doctorId, "16:30", "17:00"));
+  await assert.rejects(() => pool.query("UPDATE appointments SET status = 'Booked' WHERE id = $1", [id]), conflict, "reopening cannot bypass the constraint");
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM appointments WHERE status <> 'Cancelled'")).rows[0].n, 4);
+});
 
-  const pool = scopedPool(rawPool, schema);
-  await runMigrations(pool);
-  const doctor = await pool.query("INSERT INTO doctors (full_name, specialty, location) VALUES ($1, $2, $3) RETURNING id", ["Dr Jordan Lee", "Cardiology", "Harbour Clinic"]);
-  const patient = await pool.query("INSERT INTO patients (full_name, email) VALUES ($1, $2) RETURNING id", ["Morgan Shaw", "morgan.integration@example.test"]);
-  const values = { patientName: "Morgan Shaw", specialist: "Cardiology", date: "2030-01-07T10:00:00.000Z", status: "Booked", notes: "", patientId: patient.rows[0].id, doctorId: doctor.rows[0].id, startAt: "2030-01-07T10:00:00.000Z", endAt: "2030-01-07T10:30:00.000Z" };
-  const repositories = createPostgresRepositories(pool);
-
-  const created = await repositories.appointments.create(values);
-  assert.equal(created.doctorId, doctor.rows[0].id);
-  await assert.rejects(() => pool.query("INSERT INTO appointments (patient_name, specialist, date, status, doctor_id, start_at, end_at) VALUES ($1, $2, $3, 'Booked', $4, $5, $6)", ["Another Patient", "Cardiology", "2030-01-07T10:15:00.000Z", doctor.rows[0].id, "2030-01-07T10:15:00.000Z", "2030-01-07T10:45:00.000Z"]), { code: "23P01", constraint: "appointments_clinician_no_overlap" });
-  await assert.rejects(() => pool.query("INSERT INTO appointments (patient_name, specialist, date, status, doctor_id, start_at) VALUES ($1, $2, $3, 'Booked', $4, $5)", ["Broken Schedule", "Cardiology", "2030-01-08T10:00:00.000Z", doctor.rows[0].id, "2030-01-08T10:00:00.000Z"]), { code: "23514", constraint: "appointments_scheduled_range_consistent" });
+test("a schedule is stored whole or not at all", async (context) => {
+  const { pool } = await createDatabase(context);
+  const doctorId = await addClinician(pool);
+  const incomplete = { code: "23514", constraint: "appointments_scheduled_range_consistent" };
+  const { startAt, endAt } = visit(doctorId, "09:00", "09:30");
+  await assert.rejects(() => insertVisit(pool, { doctorId, startAt, endAt: null }), incomplete);
+  await assert.rejects(() => insertVisit(pool, { doctorId: null, startAt, endAt }), incomplete);
+  await assert.rejects(() => insertVisit(pool, { doctorId, startAt, endAt: startAt }), incomplete);
+  await assert.rejects(() => insertVisit(pool, { doctorId, startAt: endAt, endAt: startAt }), (error) => ["23514", "22000"].includes(error.code));
+  await pool.query("INSERT INTO appointments (patient_name, specialist, date) VALUES ('Unscheduled Record', 'Cardiology', $1)", [startAt]);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM appointments")).rows[0].n, 1);
 });

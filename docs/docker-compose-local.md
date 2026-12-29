@@ -1,46 +1,55 @@
-# Docker Compose Local Development
+# Docker Compose local development
 
-Docker Compose provides a fast local runtime for the full stack without requiring Kubernetes.
+Runs the whole backend on one computer, without Kubernetes. The [Phase 2 handoff](phase-2-handoff.md) has a worked example of using it.
 
-## What It Runs
+## What it runs
 
-`docker-compose.yaml` starts:
+| Service                | Purpose                                                    | Address                  |
+| ---------------------- | ---------------------------------------------------------- | ------------------------ |
+| `frontend`             | Nginx gateway: `/api/` and a plain health response at `/`  | `http://localhost:30080` |
+| `appointment-service`  | The API                                                    | `http://localhost:30007` |
+| `notification-service` | Worker that records simulated deliveries                   | `http://localhost:14000` |
+| `rabbitmq`             | Broker, with its management page                           | `http://localhost:15672` |
+| `postgres`, `redis`    | Storage, and sessions, rate limits and the clinician cache | Not published            |
 
-- `frontend` - Nginx static frontend, mapped to `localhost:30080`.
-- `appointment-service` - Node.js backend, mapped to `localhost:30007`.
-- `notification-service` - internal notification worker with no browser-facing host port.
-- `postgres` - PostgreSQL 16 with a named volume.
-- `redis` - Redis 7 with a named volume for clinician caching, rate limiting, and token-session revocation.
-- `rabbitmq` - RabbitMQ with the management plugin, mapped to `localhost:15672` for local queue inspection.
-- `prometheus` - scrapes backend `/metrics`, mapped to `localhost:30090`.
-- `grafana` - preconfigured dashboard service, mapped to `localhost:30300`.
-
-The frontend and backend ports match the local Kubernetes NodePort setup.
-
-## Safety Note
-
-Do not run Docker Compose at the same time as the Docker Desktop Kubernetes stack if Kubernetes is already using ports `30007`, `30080`, `30090`, `30300`, or `31672`. Stop one runtime before starting the other.
+Every port is published on `127.0.0.1` only. Change one with `API_PORT`, `GATEWAY_PORT`, `NOTIFICATION_PORT` or `RABBITMQ_MANAGEMENT_PORT` in `.env`. The local Kubernetes setup uses `30007` and `30080` too, so run one or the other. Prometheus and Grafana are part of the Kubernetes setup only.
 
 ## Commands
 
-Start the stack:
+From the repository root, in PowerShell:
 
 ```powershell
-docker compose --env-file .env.example up --build
+npm ci
+npm run local:env
+docker compose up --build --detach --wait
+npm run local:access
 ```
 
-Stop the stack without deleting volumes:
+- `local:env` writes `.env` with random credentials. It refuses to replace an existing one, because the database volume keeps the password it was created with.
+- The API applies migrations and adds fictional clinicians when it starts. Restarting repeats neither, and never undoes an administrator's change.
+- `local:access` creates one synthetic staff and one patient account and writes their passwords to `.env.access`. Git ignores both files.
+
+Add a synthetic fortnight of visits. Running it again adds nothing that is already there:
+
+```powershell
+docker compose exec appointment-service node src/cli/seed.js --demo-visits
+```
+
+Check it, without changing anything:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-system.ps1
+```
+
+Stop, keeping the data:
 
 ```powershell
 docker compose down
 ```
 
-Remove Compose-created local data deliberately:
+Start again from nothing. This permanently deletes this project's local database, sessions and queue, and the two generated files:
 
 ```powershell
-docker compose down -v
+docker compose down --volumes
+Remove-Item .env, .env.access
 ```
-
-## Scope
-
-Docker Compose is useful for local development and quick review. Run migrations and create an administrator account explicitly after startup; no committed demo administrator credential exists. See the root README and [deployment guide](deployment.md) for the full setup sequence.

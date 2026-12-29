@@ -1,6 +1,7 @@
 const cors = require("cors");
 const express = require("express");
 const { createAppointmentService } = require("./application/appointment-service");
+const { createOpeningsService } = require("./application/openings-service");
 const { createDirectoryService } = require("./application/directory-service");
 const { createAuthService } = require("./application/auth-service");
 const { createCache, createRateLimiter, createRedisGateway, createSessionStore } = require("./integrations/redis");
@@ -16,7 +17,7 @@ const { errorHandler } = require("./http/errors");
 const { correlationMiddleware } = require("./http/correlation");
 const { securityHeaders } = require("./http/security-headers");
 
-function createApp({ config, repositories, database = { query: async () => ({}) } }) {
+function createApp({ config, repositories, database = { query: async () => ({}) }, now = () => Date.now() }) {
   const app = express();
   app.locals.environment = config.environment;
   app.disable("x-powered-by");
@@ -25,7 +26,7 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   app.use(cors({
     origin: config.corsOrigin,
     allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"],
-    exposedHeaders: ["Idempotency-Replayed", "X-Cache", "X-Pagination", "X-Request-Id"]
+    exposedHeaders: ["Idempotency-Replayed", "Retry-After", "X-Cache", "X-Pagination", "X-Request-Id"]
   }));
   app.use(express.json({ limit: "100kb" }));
   app.use(correlationMiddleware());
@@ -39,14 +40,22 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   app.locals.outboxDispatcher = dispatcher;
   const audit = createAuditRecorder(repositories.audit || createMemoryAuditStore(), observability.logger, observability.auditEvents);
   app.locals.audit = audit;
-  const appointmentService = createAppointmentService({ ...repositories, dispatcher, audit, availability: repositories.availability || { listForDoctor: async () => [], replaceForDoctor: async () => [] } });
+  const availability = repositories.availability || { listForDoctor: async () => [], replaceForDoctor: async () => [] };
+  const appointmentService = createAppointmentService({ ...repositories, dispatcher, audit, availability, now });
+  const openingsService = createOpeningsService({ ...repositories, availability, now });
   const directoryService = createDirectoryService({ ...repositories, audit });
   const redis = createRedisGateway(config.redis);
   const cache = createCache(redis);
   const rateLimit = createRateLimiter(redis, config.rateLimit);
   const authService = createAuthService(config.auth, repositories, createSessionStore(redis, config.redis), audit);
   const idempotencyStore = repositories.idempotency || createMemoryIdempotencyStore();
-  app.use(createRoutes({ appointmentService, audit, cache, directoryService, authService, idempotencyStore, observability, rateLimit, config: { ...config, runtime: { redis, dispatcher } }, database }));
+  // Optional dependencies: a failure here is reported by /health and never blocks startup.
+  app.locals.warmRuntime = () => Promise.allSettled([redis.ping(), publisher.probe()]);
+  app.locals.closeRuntime = async () => {
+    dispatcher.stop();
+    await Promise.allSettled([redis.close(), publisher.close()]);
+  };
+  app.use(createRoutes({ appointmentService, audit, cache, directoryService, openingsService, authService, idempotencyStore, observability, rateLimit, config: { ...config, runtime: { redis, dispatcher } }, database }));
   app.use((req, res, next) => next(Object.assign(new Error("Route not found"), { statusCode: 404, code: "NOT_FOUND" })));
   app.use(errorHandler);
   return app;

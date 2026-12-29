@@ -2,18 +2,17 @@
 
 ## Product boundary
 
-The frontend has two intentional entry points:
+This is currently an API. The Nginx gateway proxies `/api` and answers `/` with a plain health response; no patient or administrator pages are served. See the [Phase 2 handoff](phase-2-handoff.md).
 
-- `/` is the patient self-service workspace: registration, sign-in, clinician discovery, availability, booking, rescheduling, cancellation, and history.
-- `/admin.html` is the administrator workspace: clinician and availability management, patient list access, appointment operations, and runtime status.
+Two kinds of caller use the same API. Patients register, sign in, find a free time, book, move, cancel and see their own history. Administrators manage clinicians and hours, look up patients and run the appointment list.
 
-This is a UX boundary, not the sole security control. The backend places the patient ID in the signed token at registration and filters appointment reads and writes against that identity. Administrator-only routes require the `admin` role.
+The boundary between them is enforced by the API. It places the patient ID in the signed token at registration and filters appointment reads and writes against that identity. Administrator-only routes require the `admin` role.
 
 ## Runtime components
 
 | Component            | Responsibility                                                                          | Persistence / failure posture                                                                               |
 | -------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Nginx frontend       | Serve static patient/admin interfaces and proxy same-origin `/api`.                     | Stateless; non-root image listens on 8080.                                                                  |
+| Nginx gateway        | Proxy same-origin `/api` and answer a plain health check.                               | Stateless; non-root image listens on 8080.                                                                  |
 | Appointment service  | Auth, validation, scheduling rules, role authorization, directory, health, and metrics. | PostgreSQL is required for readiness.                                                                       |
 | PostgreSQL           | Patients, accounts, clinicians, availability, appointments, migration history.          | Persistent volume; migrations are versioned and transactional.                                              |
 | Redis                | Optional clinician-directory cache, rate-limit counters, and token-session revocation.  | Cache/rate limit fail open; configured session validation fails closed.                                     |
@@ -25,7 +24,7 @@ This is a UX boundary, not the sole security control. The backend places the pat
 
 ```text
 Patient browser -> register/login -> signed patient token
-Patient browser -> GET doctors / availability
+Patient browser -> GET doctors, then openings (free times)
 Patient browser -> POST appointment
 Appointment service -> validate request, future duration, clinician availability, conflict
 Appointment service -> PostgreSQL transaction: clinician advisory lock, re-check,
@@ -35,7 +34,7 @@ Outbox dispatcher -> RabbitMQ appointment.created -> notification worker
 Patient browser -> GET appointments (filtered by token patientId)
 ```
 
-An administrator uses the same API through a distinct UI, but receives administrator permissions only after an account is explicitly created with the bootstrap CLI. There is no committed default administrator password.
+An administrator uses the same API, but receives administrator permissions only after an account is explicitly created with the bootstrap CLI. There is no committed default administrator password.
 
 ## Data and migration design
 

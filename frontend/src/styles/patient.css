@@ -1,0 +1,1532 @@
+/* ---- The room ------------------------------------------------------------------- */
+.stage {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100svh;
+  min-height: 34rem;
+  overflow: hidden;
+  background: var(--wall);
+}
+.stage[data-scene="book"] {
+  position: fixed;
+}
+.room {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.room__still {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+}
+.room__light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+/* The two are the same view to the pixel, so the change is a short dissolve, not an event. */
+.room[data-mode="live"] .room__light {
+  opacity: 1;
+  transition: opacity 260ms linear;
+}
+.room[data-mode="live"] .room__still {
+  visibility: hidden;
+  transition: visibility 0s 300ms;
+}
+
+/* ---- Getting about --------------------------------------------------------------- */
+.nav ul {
+  display: flex;
+  gap: clamp(1rem, 1.7vw, 1.75rem);
+}
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 0.9688rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  background: linear-gradient(currentColor, currentColor) 0 calc(50% + 0.75em) / 0 1.5px no-repeat;
+  transition: background-size var(--lift) var(--settle);
+}
+.nav a[aria-current] {
+  background-size: 100% 1.5px;
+}
+.nav__menu {
+  display: none;
+  min-width: 3rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nav a:hover {
+    background-size: 100% 1.5px;
+  }
+}
+
+/* ---- The first screen. Everything written stands on the wall; nothing stands on the view. */
+.home {
+  position: relative;
+  z-index: 1;
+}
+.home[data-leaving] {
+  pointer-events: none;
+}
+.hero {
+  --below: calc(var(--horizon) + clamp(1.75rem, 5.6vh, 3.75rem));
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 34rem;
+  overflow: hidden;
+  transition: color 900ms ease;
+}
+.hero[data-pale] {
+  --focus: var(--salt);
+  color: var(--salt);
+}
+.hero__wall {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--jamb) - 0.5rem);
+  padding-left: var(--edge);
+  pointer-events: none;
+}
+.hero__wall > * {
+  pointer-events: auto;
+}
+.hero__top {
+  position: absolute;
+  top: clamp(1rem, 3vh, 1.75rem);
+  left: var(--edge);
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+/* The baseline of the last line is the horizon of the bay. */
+.hero__sign {
+  --size: calc(var(--m) * 0.55);
+  position: absolute;
+  left: calc(var(--edge) - var(--size) * 0.03);
+  bottom: calc(100% - var(--horizon));
+  font-size: var(--size);
+  white-space: nowrap;
+}
+.hero__sign h1 {
+  font-size: inherit;
+  font-weight: 500;
+  line-height: 0.88;
+  letter-spacing: -0.03em;
+  margin-bottom: -0.06em;
+}
+.hero__say,
+.hero__do {
+  position: absolute;
+  left: var(--edge);
+}
+.hero__say {
+  top: var(--below);
+  width: min(27rem, calc(100% - var(--edge) - 1.5rem));
+  font-size: clamp(1.0625rem, 0.9rem + 0.42vw, 1.3125rem);
+  line-height: 1.45;
+}
+/* One set of words that breathes out and in, so a change can be interrupted and never flashes. */
+.hero__say > div {
+  transition:
+    opacity 260ms ease-out,
+    transform 380ms var(--settle);
+}
+.hero__say > div[data-turning] {
+  opacity: 0;
+  transform: translateY(0.25rem);
+  transition-duration: 100ms, 0ms;
+  transition-delay: 0ms, 100ms;
+}
+.hero__say b {
+  font-weight: 700;
+}
+.hero__do {
+  top: calc(var(--below) + 7.25rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 1.5rem;
+}
+.hero[data-pale] .act {
+  --act: var(--salt);
+  background: var(--salt);
+  color: var(--ink);
+}
+.hero__next {
+  font-size: 0.9688rem;
+}
+
+/* The day, drawn through the room by hand: a fine rule along the foot of the first view, in
+   whatever ink the headline has, with nothing behind it but the wall and the floor. */
+.hero__foot {
+  display: contents;
+}
+.dial {
+  position: absolute;
+  isolation: isolate;
+  inset: auto auto 0 0;
+  width: var(--wide, 100%);
+  padding: 1rem var(--edge) clamp(0.875rem, 4.7vh, 3.25rem);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.dial[data-held] {
+  cursor: grabbing;
+}
+.dial:focus-visible {
+  outline: 0;
+}
+/* The floor softens towards the foot of the screen, so one ink reads on all of it: into the
+   wall's own pale tone by day, where the wall itself hides it, and into shadow by night. */
+.dial::before,
+.dial::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4rem 0 0;
+  background: linear-gradient(transparent, rgb(186 200 204 / 0.28) 38%, rgb(190 203 206 / 0.68) 78%);
+  transition: opacity 900ms ease;
+  pointer-events: none;
+}
+.dial::after {
+  background: linear-gradient(transparent, rgb(17 38 50 / 0.22) 38%, rgb(17 38 50 / 0.62));
+  opacity: 0;
+}
+.hero[data-pale] .dial::before {
+  opacity: 0;
+}
+.hero[data-pale] .dial::after {
+  opacity: 1;
+}
+.dial__rule {
+  position: relative;
+  height: 1.5rem;
+}
+.dial__rule > * {
+  position: absolute;
+  top: 50%;
+}
+.dial__line {
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.7;
+  transform-origin: 0 50%;
+}
+.dial__line + .dial__line {
+  transform-origin: 100% 50%;
+}
+.dial__mark {
+  width: 1px;
+  height: 0.4375rem;
+  margin: -0.1875rem 0 0 -0.5px;
+  background: currentColor;
+  opacity: 0.6;
+}
+.dial__mark[data-name] {
+  height: 0.8125rem;
+  margin-top: -0.375rem;
+  opacity: 0.85;
+}
+.dial__sun {
+  z-index: 1;
+  left: 0;
+}
+/* A disc in the light's own colour with the line's own ink round it. */
+.dial__sun > i {
+  position: absolute;
+  inset: -0.6875rem auto auto -0.6875rem;
+  width: 1.375rem;
+  height: 1.375rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--disc);
+  transition: scale 420ms var(--settle);
+}
+.dial__sun > i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #1d3541;
+  translate: calc(110% - 72% * var(--wane, 0)) calc(-40% + 26% * var(--wane, 0));
+}
+.dial:hover .dial__sun > i {
+  scale: 1.12;
+}
+.dial[data-held] .dial__sun > i {
+  scale: 1.25;
+}
+.dial:focus-visible .dial__sun > i {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.dial__names {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  font-size: clamp(1.125rem, 0.95rem + 0.5vw, 1.4375rem);
+  line-height: 1.1;
+}
+/* The middle two are centred on their marks; the outer two keep to the margins. */
+.dial__names > span {
+  flex: 0 0 auto;
+  opacity: 0.8;
+  transition: opacity 320ms ease;
+}
+.dial__names > :is(:nth-child(2), :nth-child(3)) {
+  position: absolute;
+  left: calc(100% / 3);
+  translate: -50%;
+}
+.dial__names > :nth-child(3) {
+  left: calc(200% / 3);
+}
+.dial__names > span[data-on] {
+  opacity: 1;
+}
+
+/* The full stop. */
+.sun {
+  position: absolute;
+  left: calc(100% - 0.02em);
+  bottom: 0;
+  width: 0.54em;
+  color: inherit;
+  font-size: inherit;
+  line-height: 0;
+}
+.sun::before {
+  content: "";
+  position: absolute;
+  inset: min(-0.12em, 50% - 1.375rem) min(-0.06em, 50% - 1.375rem);
+}
+.sun svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  margin-bottom: -0.09em;
+}
+.sun__disc {
+  fill: var(--gorse);
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+.sun[data-light="dusk"] .sun__disc {
+  fill: #ff9a55;
+}
+.sun[data-light="night"] .sun__disc {
+  fill: #f7f0d8;
+}
+.sun__line {
+  fill: currentColor;
+}
+.sun__bars,
+.sun__sea {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+.sun__sea {
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.sun__one {
+  opacity: 0;
+  transform: translateY(64px);
+  transition:
+    transform 460ms cubic-bezier(0.5, 0, 0.9, 0.5),
+    opacity 0s 460ms;
+}
+.sun__one[data-on] {
+  opacity: 1;
+  transform: none;
+  transition: transform 900ms 340ms var(--settle);
+}
+.sun__name {
+  position: absolute;
+  top: calc(100% + 0.7rem);
+  right: 0;
+  font: 500 0.875rem/1.2 var(--ui);
+  letter-spacing: 0;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--lift) ease,
+    transform var(--lift) var(--settle);
+}
+.sun:is(:focus-visible, [data-said]) .sun__name {
+  opacity: 1;
+  transform: none;
+}
+.sun:focus-visible {
+  outline-offset: 0.06em;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sun:hover .sun__name {
+    opacity: 1;
+    transform: none;
+  }
+  .sun:hover .sun__one[data-on] {
+    transform: translateY(-3px);
+    transition: transform 420ms var(--settle);
+  }
+}
+.sun:active svg {
+  transform: translateY(1px);
+}
+
+/* Things in the room that answer. */
+.asks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+.ask {
+  will-change: transform;
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  touch-action: pan-y pinch-zoom;
+  --focus: transparent;
+}
+.ask::before,
+.ask::after {
+  content: "";
+  grid-area: 1 / 1;
+  border-radius: 50%;
+}
+.ask::after {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  background: var(--salt);
+  box-shadow: 0 0 0 1.5px rgb(14 42 51 / 0.55);
+  opacity: 0;
+  transition:
+    opacity 500ms ease,
+    transform var(--lift) var(--settle);
+}
+.ask::before {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1.5px solid var(--salt);
+  box-shadow: 0 0 0 1px rgb(14 42 51 / 0.4), inset 0 0 0 1px rgb(14 42 51 / 0.3);
+  opacity: 0;
+  transform: scale(0.3);
+  transition:
+    transform var(--sheet) var(--settle),
+    opacity var(--lift) ease;
+}
+.ask:is(:focus-visible, [aria-pressed="true"])::before,
+.ask:is(:focus-visible, [aria-pressed="true"])::after {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .asks:hover .ask::after {
+    opacity: 0.95;
+  }
+  /* The mark answers at once. Only the words wait to be sure. */
+  .ask:hover::after {
+    transform: scale(1.5);
+  }
+}
+@media (pointer: coarse) {
+  .ask::after {
+    opacity: 0.95;
+  }
+}
+
+/* ---- Beneath the first screen ---------------------------------------------------- */
+.after {
+  position: relative;
+  z-index: 1;
+  background: var(--salt);
+}
+.after h2.sign {
+  font-size: clamp(3.25rem, 1.4rem + 6.6vw, 8rem);
+}
+.after h2:focus {
+  outline: none;
+}
+
+.ways {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  padding: clamp(4rem, 9vw, 8.5rem) var(--edge) 0;
+}
+.ways > h2 {
+  grid-column: 1 / 7;
+  grid-row: 1 / 3;
+}
+.ways__one {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.875rem;
+  max-width: 30rem;
+}
+.ways__one h3 {
+  font-size: clamp(1.875rem, 1.5rem + 1vw, 2.625rem);
+}
+.ways__soon {
+  grid-column: 8 / -1;
+}
+.ways__who {
+  grid-column: 8 / -1;
+  margin-top: 3.25rem;
+}
+.ways__who a {
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  white-space: nowrap;
+}
+.ways__day {
+  grid-column: 1 / 6;
+  margin-top: clamp(3rem, 6vw, 6rem);
+}
+.ways__tide {
+  grid-column: 1 / -1;
+  margin: 0 calc(-1 * var(--edge));
+}
+p.ways__tide {
+  margin: 2rem 0 4rem;
+}
+
+/* The fortnight as water. Its floor is the ground the next part of the page stands on. */
+.tide {
+  position: relative;
+}
+.tide__sea {
+  position: relative;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tide[data-held] .tide__sea {
+  cursor: grabbing;
+}
+.tide__sea svg {
+  display: block;
+  width: 100%;
+  height: clamp(12rem, 20vw, 20rem);
+}
+.tide__deep {
+  fill: var(--shallows);
+  transition: d 700ms var(--settle);
+}
+.tide__line {
+  fill: none;
+  stroke: var(--deep);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+  transition: d 700ms var(--settle);
+}
+/* The sun afloat: a thing to take hold of, with the day it is over written on it. */
+.tide__float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  outline: 0;
+}
+.tide__float[hidden] {
+  display: none;
+}
+.tide__ball {
+  position: absolute;
+  inset: -1.25rem auto auto -1.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--gorse);
+  border: 2px solid var(--ink);
+  transform: rotate(var(--roll, 0deg));
+  transition:
+    scale 260ms var(--settle),
+    box-shadow 260ms var(--settle);
+}
+/* Two small marks that say which ways it goes. */
+.tide__ball::before,
+.tide__ball::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-top: -0.25rem;
+  border: solid var(--ink);
+  border-width: 0 0 2px 2px;
+}
+.tide__ball::before {
+  left: 0.5625rem;
+  transform: rotate(45deg);
+}
+.tide__ball::after {
+  right: 0.5625rem;
+  transform: rotate(-135deg);
+}
+.tide__float[data-new] .tide__ball::before {
+  animation: tide-nudge 2.6s 1.2s 3 var(--settle);
+}
+.tide__float[data-new] .tide__ball::after {
+  animation: tide-nudge 2.6s 1.2s 3 var(--settle);
+}
+@keyframes tide-nudge {
+  0%,
+  60%,
+  100% {
+    translate: 0;
+  }
+  25% {
+    translate: var(--by, -0.25rem) 0;
+  }
+}
+.tide__ball::after {
+  --by: 0.25rem;
+}
+.tide__float:focus-visible .tide__ball {
+  box-shadow:
+    0 0 0 3px var(--salt),
+    0 0 0 6px var(--focus, var(--ink));
+}
+.tide[data-held] .tide__ball {
+  scale: 1.16;
+}
+.tide__tag {
+  position: absolute;
+  bottom: 2rem;
+  left: 0;
+  width: 10rem;
+  margin-left: -5rem;
+  transform: translateX(var(--back, 0));
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.tide__tag b {
+  display: block;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+.tide ol {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  background: var(--shallows);
+}
+.tide li > * {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.25rem;
+  min-height: 5.75rem;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+.tide li b {
+  font: 500 2.25rem/1 var(--display);
+}
+.tide__dry {
+  color: #55707a;
+}
+.tide li[data-today] b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+.tide li a {
+  position: relative;
+  transition: background-color 420ms ease;
+}
+/* The chosen day comes up to the light. */
+.tide li[data-on] a {
+  border-radius: 3px;
+  background: var(--salt);
+}
+.tide li a:active {
+  background: var(--salt);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tide__sea:hover .tide__ball {
+    scale: 1.08;
+  }
+}
+.tide__say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  min-height: 5.5rem;
+  padding: 1.25rem var(--edge) 0;
+  background: var(--shallows);
+  font-size: 1.1875rem;
+}
+
+/* The team stands in the water's colour, with one patch of window light moving over it. */
+.team {
+  overflow: clip;
+  padding: clamp(3.5rem, 8vw, 7.5rem) var(--edge) clamp(4rem, 9vw, 9rem);
+  background: var(--shallows);
+}
+.cast {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  column-gap: clamp(1.5rem, 5vw, 5.5rem);
+  margin-top: clamp(2rem, 4vw, 3.5rem);
+  align-items: start;
+}
+.cast__index {
+  position: relative;
+  min-width: 0;
+}
+.cast__index ul {
+  position: relative;
+  border-top: 1px solid var(--rule);
+}
+.cast__index li {
+  border-bottom: 1px solid var(--rule);
+}
+.cast__index a {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.7rem 0 0.8rem;
+  font-size: clamp(2.375rem, 1rem + 3.7vw, 4.75rem);
+  text-decoration: none;
+  color: rgb(14 42 51 / 0.62);
+  transition: color 90ms ease;
+}
+.cast__index a > span,
+.cast__index a > small {
+  transition: transform 260ms var(--settle);
+}
+.cast__index a > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font: 500 0.9375rem/1.2 var(--ui);
+  letter-spacing: 0;
+  color: #3c5862;
+  white-space: nowrap;
+}
+.cast__index a[aria-current] {
+  color: var(--ink);
+}
+.cast__index a[aria-current] > span {
+  transform: translateX(clamp(0.5rem, 1.6vw, 1.75rem));
+}
+/* The arrow waits just past the end of the line and comes in for whoever is in the light. */
+.cast__index small .arrow {
+  margin-right: -1.625rem;
+  opacity: 0;
+  transition:
+    margin 260ms var(--settle),
+    opacity 120ms ease;
+}
+.cast__index a[aria-current] small {
+  color: var(--ink);
+}
+.cast__index a[aria-current] small .arrow {
+  margin-right: 0;
+  opacity: 1;
+}
+.cast__index a:active > span {
+  transform: translateX(clamp(0.5rem, 1.6vw, 1.75rem)) scale(0.985);
+}
+.cast__pool {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: calc(-1 * var(--edge));
+  right: -1rem;
+  height: 7.5rem;
+  margin-top: -3.75rem;
+  pointer-events: none;
+}
+/* Two panes of light with the shadow of a glazing bar between them. */
+.cast__pool::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: skewX(-24deg);
+  background: linear-gradient(
+    90deg,
+    transparent 6.4%,
+    rgb(255 252 238 / 0.9) 7.8% 42.4%,
+    transparent 43.6% 44.8%,
+    rgb(255 252 238 / 0.82) 46% 86%,
+    transparent 89%
+  );
+}
+/* It stands beside the heading, so the person and the way to book them are seen together. */
+.cast__person {
+  position: sticky;
+  top: 2rem;
+  display: grid;
+  gap: 1.5rem;
+  margin-top: calc(-1 * (clamp(2rem, 4vw, 3.5rem) + clamp(3.25rem, 1.4rem + 6.6vw, 8rem) * 0.9));
+}
+.cast__frame {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  max-height: 34rem;
+  border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+  overflow: hidden;
+  background: var(--wall);
+}
+/* A new face comes from the side the hand came from. All of them lean a little with it. */
+.cast__face {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(calc(var(--from, 1) * 7%));
+  transition:
+    opacity 150ms ease,
+    transform 420ms var(--settle);
+}
+.cast__face[data-on] {
+  opacity: 1;
+  transform: none;
+}
+.cast__face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  transform: translate(calc(var(--tx, 0) * -1.9%), calc(var(--ty, 0) * -1.2%)) scale(1.05);
+}
+.cast__face .bay {
+  width: 100%;
+  height: 100%;
+}
+.cast__face--bay [data-sun] {
+  transform: translate(var(--sx), var(--sy));
+}
+.cast__face--bay [data-glint] {
+  transform: translate(var(--sx), 0);
+}
+.cast__face--bay span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.25rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--salt);
+}
+.cast__about {
+  display: grid;
+  gap: 0.875rem;
+  justify-items: start;
+  animation: cast-in 240ms var(--settle);
+}
+@keyframes cast-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(0.375rem);
+  }
+}
+.cast__name {
+  font-size: 2.25rem;
+}
+
+/* A photograph that can be looked into. The moving one is laid exactly over the still one. */
+.photo {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.08);
+}
+.photo canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A closer look. One picture the width of the page, then two small ones set against it. */
+.look {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  padding-bottom: clamp(5rem, 10vw, 10rem);
+}
+.look figure img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.look__wide {
+  grid-column: 1 / -1;
+  height: min(62.5vw, 108vh);
+}
+/* Two curves that meet at either side of the page. What is between them is a crescent of
+   shallow water with the photograph showing through. */
+.look__wide {
+  position: relative;
+}
+.look__wave {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 -1px;
+  width: 100%;
+  height: clamp(3.75rem, 12.5vw, 13rem);
+  fill: var(--salt);
+  pointer-events: none;
+}
+.look__veil {
+  fill: rgb(244 246 242 / 0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .look__veil {
+      animation: look-tide linear both;
+      animation-timeline: view();
+    }
+  }
+}
+/* It comes up the picture as the page does, and only then. */
+@keyframes look-tide {
+  from {
+    transform: translateY(26px);
+  }
+  to {
+    transform: translateY(-14px);
+  }
+}
+.look__words {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: end;
+  padding: clamp(1.25rem, 2.5vw, 2.5rem) var(--edge) 0;
+}
+.look__words h2 {
+  grid-column: 1 / 9;
+}
+.look__words p {
+  grid-column: 9 / -1;
+  max-width: 30rem;
+  padding-bottom: 0.375rem;
+  font-size: 1.1875rem;
+  line-height: 1.55;
+}
+.look__desk,
+.look__book {
+  align-self: end;
+  margin-top: clamp(3.5rem, 7vw, 7rem);
+}
+.look__desk {
+  grid-column: 1 / 7;
+  padding-left: var(--edge);
+}
+.look__desk picture {
+  display: block;
+  height: auto;
+  aspect-ratio: 4 / 5;
+}
+.look__book {
+  grid-column: 9 / -1;
+  padding-right: var(--edge);
+}
+.look__book picture {
+  display: block;
+  height: auto;
+  aspect-ratio: 1;
+}
+.look figcaption {
+  max-width: 24rem;
+  margin-top: 1rem;
+}
+.look figcaption b {
+  display: block;
+  font: 500 1.75rem/1.1 var(--display);
+  margin-bottom: 0.375rem;
+}
+
+/* Planning a visit: four words, and one large pass on the clinic's wall that acts them out. */
+.plan {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: auto auto 1fr;
+  column-gap: 1.5rem;
+  padding: 0 var(--edge) clamp(4rem, 8vw, 7.5rem);
+  background: var(--sand);
+}
+.plan > h2 {
+  grid-column: 1 / 6;
+  grid-row: 1;
+  padding-top: clamp(4rem, 8vw, 8.5rem);
+}
+.plan__verbs {
+  grid-column: 1 / 6;
+  grid-row: 2;
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  margin-top: clamp(2rem, 4.5vw, 4.5rem);
+}
+.plan__verbs button {
+  position: relative;
+  min-height: 3rem;
+  padding: 0.25rem 0 0.4rem;
+  font-size: clamp(2.375rem, 1.4rem + 2.6vw, 4.25rem);
+  color: rgb(14 42 51 / 0.6);
+  transition:
+    color var(--lift) ease,
+    transform 380ms var(--settle);
+}
+.plan__verbs button::before {
+  content: "";
+  position: absolute;
+  left: -1.5rem;
+  top: 50%;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: -0.25rem;
+  border-radius: 50%;
+  background: var(--gorse);
+  box-shadow: 0 0 0 1.5px var(--ink);
+  transform: scale(0);
+  transition: transform 380ms var(--settle);
+}
+.plan__verbs button[aria-pressed="true"] {
+  color: var(--ink);
+  transform: translateX(1.5rem);
+}
+.plan__verbs button[aria-pressed="true"]::before {
+  transform: none;
+}
+.plan__say {
+  grid-column: 1 / 5;
+  grid-row: 3;
+  max-width: 26rem;
+  min-height: 9rem;
+  margin-top: 1.75rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+.plan__pass {
+  position: relative;
+  grid-column: 6 / -1;
+  grid-row: 1 / 4;
+  display: grid;
+  align-content: center;
+  min-height: min(57vw, 56rem);
+  margin-right: calc(-1 * var(--edge));
+  padding: 3rem 0 1.5rem;
+  overflow: hidden;
+  background: url(../art/pass/plaster.webp) 0 0 / 56rem;
+}
+.plan__asked {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  margin-top: clamp(3rem, 6vw, 5.5rem);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+}
+.plan__asked h3 {
+  grid-column: 1 / 5;
+  grid-row: 1 / span 7;
+  font-size: 2.625rem;
+}
+.plan__asked details {
+  grid-column: 6 / -1;
+  border-top: 1px solid var(--rule);
+}
+.plan__asked details:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.plan__asked summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.75rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.plan__asked summary::-webkit-details-marker {
+  display: none;
+}
+/* The mark beside a question is a sun that sets when it has been answered. */
+.plan__asked summary::after {
+  content: "";
+  flex: none;
+  width: 1.375rem;
+  height: 0.6875rem;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--gorse);
+  border: 1.5px solid var(--ink);
+  transition: transform var(--lift) var(--settle);
+}
+.plan__asked details[open] summary::after {
+  transform: scaleY(-1);
+}
+.plan__asked details p {
+  max-width: 40rem;
+  padding-bottom: 1.375rem;
+}
+
+/* The last picture: the same window, with the lamp on. */
+.last {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  min-height: min(56.25vw, 100vh);
+  color: var(--salt);
+  background: var(--night);
+  --focus: var(--salt);
+  overflow: hidden;
+}
+.last__room {
+  position: absolute;
+  inset: 0;
+}
+.last__room img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 100% 60%;
+}
+.last__room::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 58%, rgb(10 29 38 / 0.42) 74%);
+}
+.last__room--tall {
+  display: none;
+}
+.last__words {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  margin-left: auto;
+  width: 33.5%;
+  padding: clamp(3rem, 9vw, 9rem) var(--edge) 2rem 0;
+}
+.last__words h2.sign {
+  font-size: clamp(2.5rem, 4.9vw, 6.5rem);
+  margin-bottom: 0.75rem;
+  white-space: nowrap;
+}
+.last__glass {
+  position: relative;
+  justify-self: end;
+  width: 33.5%;
+  padding: 1.5rem var(--edge) 2.5rem 0;
+  display: grid;
+  gap: 0.5rem;
+  text-decoration: none;
+}
+.last__glass .sign {
+  font-size: 1.625rem;
+  line-height: 1.1;
+}
+.last__glass::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.6rem;
+  height: 2px;
+  background: var(--mint);
+}
+
+.foot {
+  position: relative;
+  z-index: 1;
+  padding: clamp(2.5rem, 5vw, 4.5rem) var(--edge) 2rem;
+  background: var(--ink);
+  color: var(--salt);
+  --focus: var(--salt);
+}
+.foot__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2rem 4rem;
+}
+.foot .wordmark {
+  font-size: 2.25rem;
+}
+.foot .wordmark .mark {
+  width: 2.25rem;
+}
+.foot__ways {
+  display: flex;
+  gap: clamp(2.5rem, 7vw, 7rem);
+}
+.foot__ways a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  text-decoration-color: rgb(244 246 242 / 0.4);
+  text-underline-offset: 0.25em;
+}
+.foot__note {
+  max-width: 44rem;
+  margin-top: clamp(2.5rem, 6vw, 5rem);
+  font-size: 0.875rem;
+  color: #b4c7cc;
+}
+
+/* ---- Tall and narrow: the words stand above the arch, the way in is at the thumb. ---- */
+@media (max-aspect-ratio: 4 / 5), (max-width: 600px) {
+  .nav {
+    position: relative;
+  }
+  .nav__menu {
+    display: block;
+    text-align: right;
+  }
+  .nav ul {
+    display: none;
+  }
+  .nav[data-open] ul {
+    position: absolute;
+    z-index: 5;
+    right: -0.5rem;
+    top: 100%;
+    display: grid;
+    gap: 0;
+    min-width: 13rem;
+    padding: 0.5rem 1.25rem;
+    background: var(--salt);
+    color: var(--ink);
+    border-radius: 3px;
+    box-shadow: 0 1rem 2.5rem rgb(14 42 51 / 0.28);
+  }
+  .nav[data-open] a {
+    min-height: 3rem;
+    font-size: 1.0625rem;
+  }
+  .hero__wall {
+    width: 100%;
+    padding-right: var(--edge);
+  }
+  .hero__top {
+    z-index: 2;
+    top: 0.625rem;
+    right: var(--edge);
+  }
+  .hero__sign {
+    --size: min(calc(var(--m) * 0.47), 21vw);
+    bottom: auto;
+    top: calc(var(--crown) - var(--size) * 1.93);
+  }
+  /* Everything to read or press is on one sheet, which only ever grows upwards. */
+  .hero__foot {
+    position: absolute;
+    inset: auto 0 0;
+    display: grid;
+    padding: 0 var(--edge) 1.125rem;
+    background: var(--salt);
+    color: var(--ink);
+    --focus: var(--ink);
+  }
+  .hero__foot > * {
+    position: static;
+    width: auto;
+  }
+  .hero__say {
+    font-size: 1rem;
+  }
+  .hero__more {
+    display: none;
+  }
+  /* On a phone the rule is drawn on the paper, in the paper's ink. */
+  .hero__foot > .dial {
+    position: relative;
+    inset: auto;
+    width: auto;
+    order: -1;
+    margin: 0 calc(-1 * var(--edge));
+    padding-block: 0.75rem 0.875rem;
+    color: var(--ink);
+  }
+  .hero .dial::before,
+  .hero .dial::after {
+    display: none;
+  }
+  /* A pale moon on pale paper keeps its edge. */
+  .dial__sun > i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    opacity: var(--wane, 0);
+  }
+  .dial__mark:nth-child(odd):not([data-name]) {
+    display: none;
+  }
+  .hero__do {
+    margin-top: 0.75rem;
+  }
+  .hero__do {
+    display: grid;
+    gap: 0.125rem;
+  }
+  .hero__next {
+    justify-self: start;
+  }
+  .hero .hero__do .act {
+    --act: var(--ink);
+    background: var(--ink);
+    color: var(--salt);
+  }
+  .ways > h2,
+  .ways__one,
+  .ways__soon,
+  .ways__who,
+  .ways__day {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .ways__soon {
+    margin-top: 2.5rem;
+  }
+  .tide ol {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .tide__sea svg {
+    height: 12.5rem;
+  }
+  .tide li > * {
+    min-height: 4.25rem;
+  }
+  .tide li b {
+    font-size: 1.875rem;
+  }
+  .tide__say {
+    display: grid;
+    justify-items: start;
+    min-height: 9.5rem;
+    font-size: 1.0625rem;
+  }
+  .cast {
+    grid-template-columns: 1fr;
+    row-gap: 2rem;
+  }
+  .cast__person {
+    position: static;
+    margin-top: 0;
+    grid-row: 1;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: 1.125rem;
+    align-items: end;
+  }
+  .cast__about .act {
+    padding-right: 1rem;
+    gap: 0.75rem;
+  }
+  .cast__name {
+    font-size: 1.875rem;
+  }
+  .cast__pool {
+    height: 5rem;
+    margin-top: -2.5rem;
+  }
+  .look__wide {
+    height: 78vw;
+  }
+  .look__wide img {
+    object-position: 46% 50%;
+  }
+  .look__words {
+    padding-top: 2rem;
+  }
+  .look__words :is(h2, p) {
+    grid-column: 1 / -1;
+  }
+  .look__words p {
+    margin-top: 1.25rem;
+    padding: 0;
+  }
+  .look__desk {
+    grid-column: 1 / 10;
+    padding: 0;
+  }
+  .look__book {
+    grid-column: 5 / -1;
+    margin-top: 3rem;
+    padding-right: var(--edge);
+  }
+  .look__desk figcaption {
+    padding-left: var(--edge);
+  }
+  .plan > h2,
+  .plan__verbs,
+  .plan__say,
+  .plan__pass,
+  .plan__asked {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .plan__pass {
+    min-height: 0;
+    margin: 1.5rem calc(-1 * var(--edge)) 0;
+    padding: 2.5rem 0 1.5rem;
+  }
+  .plan__verbs {
+    grid-template-columns: repeat(2, auto);
+    column-gap: 2.5rem;
+  }
+  .plan__say {
+    min-height: 8.5rem;
+  }
+  .plan__asked h3,
+  .plan__asked details {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .plan__asked h3 {
+    margin-bottom: 1rem;
+  }
+  .last {
+    min-height: 155vw;
+    align-content: end;
+  }
+  .last__room {
+    display: none;
+  }
+  .last__room--tall {
+    display: block;
+    bottom: auto;
+    height: 155vw;
+  }
+  .last__words {
+    width: auto;
+    margin: 0;
+    padding: 98vw var(--edge) 1.5rem;
+    background: linear-gradient(transparent, var(--night) 82%);
+  }
+  .last__glass {
+    width: auto;
+    justify-self: stretch;
+    margin: 0 var(--edge);
+    padding-right: 0;
+    background: var(--night);
+  }
+}
+@media (max-width: 600px) {
+  .nav ul {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 359px) {
+  .hero__say {
+    font-size: 0.9375rem;
+  }
+  .dial__names {
+    font-size: 1rem;
+  }
+}
+/* Between the two: a tablet held upright, or a small window. */
+@media (min-aspect-ratio: 4 / 5) and (max-width: 1120px) {
+  .hero {
+    --below: calc(var(--horizon) + 1.75rem);
+  }
+  .hero__do {
+    top: calc(var(--below) + 6.5rem);
+  }
+  .hero__top {
+    right: auto;
+    gap: 1.5rem;
+  }
+  .hero__top .nav ul {
+    gap: 1rem;
+  }
+}
+/* A short laptop: the same things, a little closer together, all above the skirting. */
+@media (min-aspect-ratio: 4 / 5) and (max-height: 760px) {
+  .hero {
+    --below: calc(var(--horizon) + 1.75rem);
+  }
+  .hero__say {
+    font-size: 1.0625rem;
+    line-height: 1.4;
+  }
+  .hero__do {
+    top: calc(var(--below) + 5.75rem);
+  }
+}
+/* A phone on its side: short, so the words get smaller and nothing is lost. */
+@media (min-aspect-ratio: 4 / 5) and (max-height: 560px) {
+  .hero__say {
+    display: none;
+  }
+  .dial {
+    padding-block: 0.5rem 0.625rem;
+  }
+  .dial__names {
+    margin-top: 0;
+    font-size: 1.0625rem;
+  }
+  .hero__do {
+    top: calc(var(--horizon) + 1.25rem);
+  }
+  .hero,
+  .stage {
+    min-height: 20rem;
+  }
+}
+/* Shorter still, there is room for one thing to press. The next opening is just below. */
+@media (min-aspect-ratio: 4 / 5) and (max-height: 480px) {
+  .hero .hero__next {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero__say > div,
+  .hero__say > div[data-turning] {
+    transform: none;
+    transition: none;
+  }
+}

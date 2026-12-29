@@ -22,6 +22,8 @@ function createOutboxDispatcher({ outbox, publisher, metrics = null, logger = nu
   const enabled = Boolean(publisher.status().enabled);
   let timer = null;
   let stopping = false;
+  let passRunning = false;
+  let passRequested = false;
 
   async function deliverPending(limit = settings.batchSize) {
     const outcomes = await outbox.processBatch(limit, async (event) => {
@@ -53,6 +55,21 @@ function createOutboxDispatcher({ outbox, publisher, metrics = null, logger = nu
     }
   }
 
+  // Asks for a prompt pass without making the caller wait for the broker. Requests made
+  // while one is running fold into a single follow-up, so a burst of bookings cannot
+  // occupy the connection pool.
+  function deliverSoon() {
+    if (!enabled || stopping) return;
+    if (passRunning) { passRequested = true; return; }
+    passRunning = true;
+    deliverPending()
+      .catch(() => logger?.warn({ event: "outbox_delivery_failed" }, "Outbox delivery pass could not complete"))
+      .finally(() => {
+        passRunning = false;
+        if (passRequested) { passRequested = false; deliverSoon(); }
+      });
+  }
+
   function schedule() {
     if (stopping) return;
     timer = setTimeout(run, settings.pollSeconds * 1000);
@@ -61,6 +78,9 @@ function createOutboxDispatcher({ outbox, publisher, metrics = null, logger = nu
 
   async function run() {
     try {
+      // Restores a dropped broker connection even when nothing is waiting, so health
+      // reports the current state rather than the last failure.
+      await publisher.probe?.();
       await deliverPending();
       await refreshPending();
     } catch {
@@ -74,6 +94,7 @@ function createOutboxDispatcher({ outbox, publisher, metrics = null, logger = nu
     enabled,
     status: () => publisher.status(),
     deliverPending,
+    deliverSoon,
     summary: () => outbox.summary(),
     start() {
       if (!enabled || timer || stopping) return false;

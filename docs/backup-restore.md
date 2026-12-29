@@ -44,11 +44,11 @@ npm run verify:backup-restore
 
 Requires Docker. The drill:
 
-1. Starts a disposable `postgres:16` container bound to `127.0.0.1` with a generated password.
-2. Applies the project's migrations and writes known rows to `doctors`, `patients`, `appointments`, and `security_audit_events`.
+1. Starts a disposable `postgres:16` container under a new random name, on a free port of `127.0.0.1`, with a generated password.
+2. Applies the project's migrations and writes known rows, including a clinician time zone, an edited visit, a pending event and a stored replay outcome.
 3. Takes a backup using `scripts/backup-database.mjs`.
 4. Restores it into a second database using `scripts/restore-database.mjs`.
-5. Compares row counts and a checksum of the clinician rows across both databases, and confirms the appointment overlap exclusion constraint and the audit append-only trigger exist in the restored database.
+5. Compares every row of every table across both databases, confirms the overlap constraint and the audit append-only trigger exist in the restored one, tries to insert an overlapping visit there and expects PostgreSQL to refuse it, and runs the migrations again to confirm none is repeated.
 6. Removes the container and the temporary dump, whether or not it passed.
 
 It never touches a configured or remote database, and it writes the dump to a temporary directory rather than the repository.

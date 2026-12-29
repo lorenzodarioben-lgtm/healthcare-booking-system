@@ -76,66 +76,45 @@ export function resolveLoad(env = {}) {
   };
 }
 
-export function toMinutes(time) {
-  const [hours, minutes] = String(time).split(":").map(Number);
-  return hours * 60 + minutes;
+const WINDOW_DAYS = 42;
+const MAX_WINDOWS = 12;
+
+function plusDays(date, days) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000)
+    .toISOString()
+    .slice(0, 10);
 }
 
-function atUtcMidnight(date) {
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+// The date ranges to ask the API for free times in, starting a week from its own
+// `today`. Each is as long as one request may be, and none share a day.
+export function openingWindows(today) {
+  return Array.from({ length: MAX_WINDOWS }, (_unused, index) => {
+    const from = plusDays(today, 7 + index * WINDOW_DAYS);
+    return { from, to: plusDays(from, WINDOW_DAYS - 1) };
+  });
 }
 
-// First date at least `minDaysAhead` days out that falls on the given weekday.
-export function nextOccurrence(now, dayOfWeek, minDaysAhead) {
-  const start = new Date(
-    atUtcMidnight(new Date(now)) + minDaysAhead * 86400000,
-  );
-  const shift = (dayOfWeek - start.getUTCDay() + 7) % 7;
-  return new Date(start.getTime() + shift * 86400000);
+export const VISIT_MINUTES = 15;
+
+// The start of every free time in one response. A visit as long as the spacing between
+// starts means that no two of them overlap.
+export function openStarts(openings) {
+  return openings.days.flatMap((day) => day.slots.map((slot) => slot.startAt));
 }
 
-// Maps a per-iteration sequence number onto a distinct 15-minute slot inside the
-// clinician's published availability, walking forward a week at a time once a day is
-// full. Two virtual users therefore never request the same clinician and time, so the
-// run measures the booking path instead of measuring conflict rejections.
-export function bookingSlot(
-  sequence,
-  availability,
-  now = Date.now(),
-  durationMinutes = 15,
-) {
-  if (!availability) return null;
-  const opens = toMinutes(availability.startTime);
-  const closes = toMinutes(availability.endTime);
-  const slotsPerDay = Math.floor((closes - opens) / durationMinutes);
-  if (slotsPerDay < 1) return null;
-
-  const weekOffset = Math.floor(sequence / slotsPerDay);
-  const slotIndex = sequence % slotsPerDay;
-  const day = nextOccurrence(now, availability.dayOfWeek, 7 + weekOffset * 7);
-  const startAt = new Date(
-    day.getTime() + (opens + slotIndex * durationMinutes) * 60000,
-  );
-  const endAt = new Date(startAt.getTime() + durationMinutes * 60000);
-  return { startAt: startAt.toISOString(), endAt: endAt.toISOString() };
+// Every iteration of the whole run has its own number, so no two of them ask for the
+// same time. The times come from the API, which knows the clinician's hours, clock and
+// existing visits, so a rerun is not given what an earlier run booked.
+export function bookingSlot(iteration, starts) {
+  const startAt = starts[iteration];
+  if (!startAt) return null;
+  return {
+    startAt,
+    endAt: new Date(Date.parse(startAt) + VISIT_MINUTES * 60000).toISOString(),
+  };
 }
 
-// Sequence numbers must be unique across virtual users, across iterations, and across
-// runs. Without the run band a second run replays the first run's slots and every
-// booking comes back 409, which measures the conflict guard instead of the booking
-// path. The band is derived from the run's start minute, so consecutive runs land in
-// different future weeks; runs started in the same minute share a band, and a
-// long-lived local database should be reset between extended sessions.
-export const RUN_BAND_SIZE = 1024;
-export const RUN_BAND_COUNT = 60;
-
-export function runBand(startedAt = Date.now()) {
-  return Math.floor(startedAt / 60000) % RUN_BAND_COUNT;
-}
-
-export function sequenceFor(vu, iteration, band = 0, maxIterationsPerVu = 20) {
-  return (
-    band * RUN_BAND_SIZE +
-    (((vu - 1) * maxIterationsPerVu + iteration) % RUN_BAND_SIZE)
-  );
+// One time per virtual user and second is more than this workload has ever used.
+export function slotsNeeded(load) {
+  return load.booking ? load.vus * load.durationSeconds : 0;
 }

@@ -44,6 +44,8 @@ const rawEnvironmentSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug"]).optional().default("info")
 });
 
+const PLACEHOLDER_SECRET = /^(healthcare|password|change-me|replace-with)/i;
+
 function readRuntimeConfig(environment) {
   const parsed = rawEnvironmentSchema.safeParse(environment);
   if (!parsed.success) throw new ConfigurationError(parsed.error.issues);
@@ -53,11 +55,12 @@ function readRuntimeConfig(environment) {
   if (mode === "production" && (!env.DB_PASSWORD || env.DB_PASSWORD.length < 16)) {
     issues.push({ path: ["DB_PASSWORD"], message: "must be set to a non-placeholder value of at least 16 characters in production" });
   }
-  if (env.DB_PASSWORD && /^(healthcare|password|change-me|replace-with)/i.test(env.DB_PASSWORD)) {
+  if (env.DB_PASSWORD && PLACEHOLDER_SECRET.test(env.DB_PASSWORD)) {
     issues.push({ path: ["DB_PASSWORD"], message: "must not use a known weak or placeholder value" });
   }
   const authEnabled = Boolean(env.JWT_SECRET);
   if (authEnabled && env.JWT_SECRET.length < 32) issues.push({ path: ["JWT_SECRET"], message: "must be at least 32 characters" });
+  if (authEnabled && PLACEHOLDER_SECRET.test(env.JWT_SECRET)) issues.push({ path: ["JWT_SECRET"], message: "must not use a known weak or placeholder value" });
   if (mode === "production" && !authEnabled) issues.push({ path: ["authentication"], message: "production requires configured authentication credentials" });
   if (issues.length) throw new ConfigurationError(issues);
   return {

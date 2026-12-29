@@ -2,10 +2,10 @@
 
 ## Local Docker Compose
 
-1. Copy `.env.example` to `.env`; replace each placeholder. `ENV` must be `development`, `test`, or `production`. For production mode, the API rejects placeholder/short database credentials and missing/short JWT secrets.
-2. Run `docker compose up --build`.
-3. Run migrations, seeds, and administrator bootstrap as described in the root README.
-4. Verify `http://localhost:30007/ready`, then use the patient UI at `http://localhost:30080`.
+1. Run `npm run local:env` to write a `.env` with random credentials, or copy `.env.example` and replace each placeholder. `ENV` must be `development`, `test`, or `production`. For production mode, the API rejects placeholder/short database credentials and missing/short JWT secrets.
+2. Run `docker compose up --build --detach --wait`. Outside production the API migrates and seeds itself at startup.
+3. Run `npm run local:access` for a synthetic staff and patient account.
+4. Verify `http://localhost:30007/ready` and, through the gateway, `http://localhost:30080/api/ready`. The gateway's own root is a plain health response; no site is served yet.
 
 Compose starts PostgreSQL, Redis, RabbitMQ, the notification worker, API, and frontend. App images are non-root and use a read-only root filesystem. Do not treat the checked-in `.env.example` placeholders as usable credentials.
 
@@ -17,7 +17,7 @@ Kubernetes readiness checks require the appointment service to query PostgreSQL.
 
 ## Continuous integration
 
-The CI workflow installs locked dependencies, runs lint/format checks, operational script safety tests, API and notification tests, frontend accessibility smoke checks, dependency audits, Compose configuration rendering, Kubernetes schema validation, image builds, and critical container scans. These are important gates, but they do not prove a deployed Kubernetes environment, real notification delivery, backup recovery, accessibility with assistive technologies, or clinical suitability.
+The CI workflow installs locked dependencies, runs lint/format checks, operational script safety tests, API and notification tests, integration tests against a PostgreSQL 16 service, a gateway configuration check, dependency audits, Compose configuration rendering, Kubernetes schema validation, image builds, and critical container scans. These are important gates, but they do not prove a deployed Kubernetes environment, real notification delivery, backup recovery, accessibility with assistive technologies, or clinical suitability.
 
 [Verification](verification.md) lists every command and maps behaviours to the tests that prove them.
 

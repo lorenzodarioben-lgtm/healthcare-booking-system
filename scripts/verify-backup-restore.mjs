@@ -1,6 +1,6 @@
 // End-to-end restore drill against a disposable PostgreSQL container.
 //
-//   node scripts/verify-backup-restore.mjs
+//   npm run verify:backup-restore
 //
 // A backup you have never restored is not a backup. This starts a throwaway
 // container, applies the project's migrations, writes known rows, takes a backup
@@ -10,16 +10,17 @@
 //
 // Requires Docker. The dump is written to a temporary directory, not the repository.
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
-const CONTAINER = "healthcare-restore-drill";
+// A new name every time, so the drill can only ever remove a container it started.
+const CONTAINER = `harbour-restore-drill-${randomBytes(4).toString("hex")}`;
 const SOURCE_DB = "healthcare_drill_source";
 const RESTORED_DB = "healthcare_drill_restored";
-const PORT = "55433";
 
 const run = (file, args, options = {}) =>
   execFileSync(file, args, { encoding: "utf8", ...options });
@@ -52,9 +53,19 @@ function dockerAvailable() {
 function waitForPostgres() {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     try {
-      run("docker", ["exec", CONTAINER, "pg_isready", "--username=postgres"], {
-        stdio: ["ignore", "pipe", "ignore"],
-      });
+      // Over TCP: the temporary server that initialises a new volume listens only on
+      // its socket, and is about to be stopped.
+      run(
+        "docker",
+        [
+          "exec",
+          CONTAINER,
+          "pg_isready",
+          "--host=127.0.0.1",
+          "--username=postgres",
+        ],
+        { stdio: ["ignore", "pipe", "ignore"] },
+      );
       return;
     } catch {
       execFileSync(process.execPath, ["-e", "setTimeout(() => {}, 1000)"]);
@@ -65,7 +76,9 @@ function waitForPostgres() {
 
 function teardown(workspace) {
   try {
-    run("docker", ["rm", "--force", CONTAINER], { stdio: "ignore" });
+    run("docker", ["rm", "--force", "--volumes", CONTAINER], {
+      stdio: "ignore",
+    });
   } catch {
     /* already gone */
   }
@@ -82,15 +95,11 @@ async function main() {
 
   // A throwaway password for a container that exists for the length of this script,
   // is never published beyond localhost, and is destroyed at the end.
-  const password = run(process.execPath, [
-    "-e",
-    "process.stdout.write(require('crypto').randomBytes(24).toString('hex'))",
-  ]);
+  const password = randomBytes(24).toString("hex");
   const workspace = mkdtempSync(join(tmpdir(), "healthcare-restore-drill-"));
   const dumpPath = join(workspace, "drill.dump");
 
   try {
-    teardown(null);
     run(
       "docker",
       [
@@ -99,21 +108,28 @@ async function main() {
         "--name",
         CONTAINER,
         "--env",
-        `POSTGRES_PASSWORD=${password}`,
+        "POSTGRES_PASSWORD",
         "--env",
         `POSTGRES_DB=${SOURCE_DB}`,
         "--publish",
-        `127.0.0.1:${PORT}:5432`,
+        "127.0.0.1::5432",
         "postgres:16",
       ],
-      { stdio: "ignore" },
+      {
+        stdio: "ignore",
+        env: { ...process.env, POSTGRES_PASSWORD: password },
+      },
     );
     waitForPostgres();
+    const port = run("docker", ["port", CONTAINER, "5432/tcp"])
+      .trim()
+      .split(":")
+      .at(-1);
 
     const childEnv = {
       ...process.env,
       DB_HOST: "127.0.0.1",
-      DB_PORT: PORT,
+      DB_PORT: port,
       DB_NAME: SOURCE_DB,
       DB_USER: "postgres",
       DB_PASSWORD: password,
@@ -144,6 +160,30 @@ async function main() {
       "INSERT INTO security_audit_events (action, result, actor, actor_role) VALUES ('auth.login.succeeded', 'success', 'drill@example.test', 'admin')",
     );
 
+    psql(
+      SOURCE_DB,
+      "UPDATE doctors SET schedule_time_zone = 'Australia/Melbourne'; UPDATE appointments SET version = 3; INSERT INTO appointment_events (event_id, event_type, payload) VALUES (gen_random_uuid(), 'appointment.created', '{}'); INSERT INTO idempotency_keys (scope, operation, idempotency_key, request_fingerprint, response_status, response_body, expires_at) VALUES ('drill', 'appointments.create', 'drill-key', repeat('a', 64), 201, '{\"id\":1}', NOW() + INTERVAL '1 day')",
+    );
+
+    // Every column of every table, in a fixed order, so nothing can be lost quietly.
+    const TABLES = [
+      "doctors",
+      "doctor_availability",
+      "patients",
+      "users",
+      "appointments",
+      "appointment_events",
+      "idempotency_keys",
+      "security_audit_events",
+      "schema_migrations",
+      "development_seed_log",
+    ];
+    const contents = (database) =>
+      TABLES.map(
+        (table) =>
+          `${table} ${psql(database, `SELECT count(*) || ' ' || coalesce(md5(string_agg(to_jsonb(t)::text, '|' ORDER BY to_jsonb(t)::text)), '-') FROM ${table} t`)}`,
+      );
+    const sourceContents = contents(SOURCE_DB);
     const before = psql(
       SOURCE_DB,
       "SELECT md5(string_agg(row, '|')) FROM (SELECT concat_ws(':', full_name, specialty) AS row FROM doctors ORDER BY id) d",
@@ -188,14 +228,55 @@ async function main() {
     );
     const constraint = psql(
       RESTORED_DB,
-      "SELECT count(*) FROM pg_constraint WHERE conname = 'appointments_clinician_no_overlap'",
+      "SELECT count(*) FROM pg_constraint WHERE conrelid = 'public.appointments'::regclass AND conname = 'appointments_clinician_no_overlap' AND contype = 'x'",
     );
     const trigger = psql(
       RESTORED_DB,
       "SELECT count(*) FROM pg_trigger WHERE tgname = 'security_audit_events_append_only_trigger'",
     );
 
+    // Present is not the same as enforced, so try to break it.
+    let overlap = "accepted";
+    try {
+      run(
+        "docker",
+        [
+          "exec",
+          "--user",
+          "postgres",
+          CONTAINER,
+          "psql",
+          "--quiet",
+          "--set=VERBOSITY=sqlstate",
+          `--dbname=${RESTORED_DB}`,
+          "--command",
+          "INSERT INTO appointments (patient_name, specialist, date, status, doctor_id, start_at, end_at) SELECT patient_name, specialist, date, 'Booked', doctor_id, start_at + INTERVAL '15 minutes', end_at + INTERVAL '15 minutes' FROM appointments",
+        ],
+        { stdio: ["ignore", "ignore", "pipe"] },
+      );
+    } catch (error) {
+      overlap = String(error.stderr).match(/ERROR:\s+(\w{5})/)?.[1] ?? "failed";
+    }
+    // Migrating the restored copy must find nothing left to do.
+    const migrated = run(
+      process.execPath,
+      [join(root, "appointment-service/src/cli/migrate.js")],
+      { env: { ...childEnv, DB_NAME: RESTORED_DB } },
+    ).trim();
+
     const checks = [
+      [
+        "every row of every table matches",
+        JSON.stringify(sourceContents) ===
+          JSON.stringify(contents(RESTORED_DB)),
+        `${TABLES.length} tables`,
+      ],
+      ["an overlapping insert is refused", overlap === "23P01", overlap],
+      [
+        "no migration is repeated after a restore",
+        migrated.endsWith("none"),
+        migrated,
+      ],
       [
         "row counts match",
         sourceCounts === restoredCounts,

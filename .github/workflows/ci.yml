@@ -19,12 +19,13 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: |
             package-lock.json
             appointment-service/package-lock.json
             notification-service/package-lock.json
+            frontend/package-lock.json
 
       - name: Install repository tooling
         run: npm ci
@@ -48,7 +49,7 @@ jobs:
       - name: Run operational script safety tests
         run: npm run test:scripts
 
-      - name: Run appointment API unit, integration, and journey tests
+      - name: Run appointment API unit and in-memory journey tests
         working-directory: appointment-service
         run: npm test
 
@@ -56,15 +57,31 @@ jobs:
         working-directory: notification-service
         run: npm test
 
-      - name: Run frontend accessibility smoke check
+      - name: Install website dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Check the website without a stack
         shell: pwsh
         run: ./scripts/test-frontend.ps1
 
-      - name: Audit production dependencies
-        run: |
-          npm audit --omit=dev --audit-level=high
-          npm audit --prefix appointment-service --omit=dev --audit-level=high
-          npm audit --prefix notification-service --omit=dev --audit-level=high
+      # Three steps, each of which runs even if an earlier one failed, so one finding
+      # cannot hide another. Any failure still fails the job.
+      - name: Audit repository tooling
+        if: ${{ !cancelled() }}
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Audit appointment-service production dependencies
+        if: ${{ !cancelled() }}
+        run: npm audit --prefix appointment-service --omit=dev --audit-level=high
+
+      - name: Audit notification-service production dependencies
+        if: ${{ !cancelled() }}
+        run: npm audit --prefix notification-service --omit=dev --audit-level=high
+
+      - name: Audit website production dependencies
+        if: ${{ !cancelled() }}
+        run: npm audit --prefix frontend --omit=dev --audit-level=high
 
       - name: Validate Docker Compose configuration
         run: docker compose --env-file .env.example config --quiet
@@ -78,6 +95,45 @@ jobs:
             | tar -xz -C "$RUNNER_TEMP/kubeconform" kubeconform
           "$RUNNER_TEMP/kubeconform/kubeconform" -summary -output text -ignore-missing-schemas \
             k8s/*.yaml cloud-deployment/gke/*.yaml
+
+  postgresql-integration:
+    name: PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          # Exists only for the life of this job, on a network nothing else can reach.
+          POSTGRES_PASSWORD: ci-disposable
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready --username ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: appointment-service/package-lock.json
+
+      - name: Install appointment-service dependencies
+        working-directory: appointment-service
+        run: npm ci
+
+      # Fails if any test fails, is skipped, or never runs.
+      - name: Run every integration test against PostgreSQL 16
+        env:
+          TEST_DATABASE_URL: postgres://ci:ci-disposable@127.0.0.1:5432/postgres
+        run: node scripts/phase1/integration.mjs
 
   container-build-and-scan:
     name: Container build and critical scan

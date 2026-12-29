@@ -7,13 +7,16 @@
 // output and what the thresholds mean.
 import http from "k6/http";
 import { check, group } from "k6";
+import exec from "k6/execution";
 import { Counter, Rate } from "k6/metrics";
 import {
+  VISIT_MINUTES,
   bookingSlot,
+  openStarts,
+  openingWindows,
   resolveLoad,
   resolveTarget,
-  runBand,
-  sequenceFor,
+  slotsNeeded,
 } from "./lib/plan.js";
 
 const target = resolveTarget(__ENV);
@@ -57,6 +60,25 @@ const json = (token) => ({
   },
 });
 
+// Free times for the whole run, as the API publishes them.
+function freeStarts(clinicianId) {
+  const ask = (query) => {
+    const response = http.get(
+      `${target.baseUrl}/doctors/${clinicianId}/openings?duration=${VISIT_MINUTES}${query}`,
+      { tags: { endpoint: "openings" } },
+    );
+    if (response.status !== 200)
+      throw new Error(`Could not read free times (status ${response.status}).`);
+    return response.json();
+  };
+  const starts = [];
+  for (const { from, to } of openingWindows(ask("").today)) {
+    if (starts.length >= slotsNeeded(load)) break;
+    starts.push(...openStarts(ask(`&from=${from}&to=${to}`)));
+  }
+  return starts;
+}
+
 // Registers one disposable patient account and picks a clinician with published
 // availability. Runs once, before any load is applied.
 export function setup() {
@@ -97,7 +119,6 @@ export function setup() {
     );
 
   let clinician = null;
-  let availability = null;
   for (const candidate of listed) {
     const slots = http
       .get(`${target.baseUrl}/doctors/${candidate.id}/availability`, {
@@ -106,19 +127,22 @@ export function setup() {
       .json();
     if (Array.isArray(slots) && slots.length > 0) {
       clinician = candidate;
-      availability = slots[0];
       break;
     }
   }
+  const starts = load.booking && clinician ? freeStarts(clinician.id) : [];
+  if (load.booking && starts.length === 0)
+    throw new Error(
+      "No clinician has a free time to book. Publish availability, or set BOOKING=false.",
+    );
 
   return {
-    band: runBand(),
     email,
     password,
     token: registration.json("token"),
     clinicianId: clinician ? clinician.id : null,
     specialty: clinician ? clinician.specialty : null,
-    availability,
+    starts,
   };
 }
 
@@ -170,15 +194,12 @@ export default function scenario(data) {
     });
   });
 
-  if (!load.booking || !data.clinicianId || !data.availability) return;
+  if (!load.booking) return;
 
   group("booking", () => {
     // Each iteration owns a distinct slot, so a conflict here is a real defect rather
     // than the load test competing with itself.
-    const slot = bookingSlot(
-      sequenceFor(__VU, __ITER, data.band),
-      data.availability,
-    );
+    const slot = bookingSlot(exec.scenario.iterationInTest, data.starts);
     if (!slot) return;
     const booking = http.post(
       `${target.baseUrl}/appointments`,

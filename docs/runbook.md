@@ -78,7 +78,14 @@ docker compose exec postgres psql -U "$POSTGRES_USER" -d healthcare -c \
   "SELECT event_id, event_type, attempts, last_error, failed_at, correlation_id FROM appointment_events WHERE status = 'failed' ORDER BY failed_at DESC LIMIT 20;"
 ```
 
-Use `correlation_id` to find the originating request in the logs. Re-queuing is a deliberate manual decision: setting `status = 'pending'`, `attempts = 0`, and `available_at = NOW()` for a specific `event_id` makes it eligible again. Confirm the notification worker is healthy first, or it will simply fail again.
+Use `correlation_id` to find the originating request in the logs. Re-queuing is a deliberate manual decision, one event at a time. Confirm the broker is healthy first, or it will simply fail again.
+
+```bash
+docker compose exec postgres psql -U "$POSTGRES_USER" -d healthcare -c \
+  "UPDATE appointment_events SET status = 'pending', attempts = 0, failed_at = NULL, available_at = NOW() WHERE status = 'failed' AND event_id = '<event-id>';"
+```
+
+With the default settings an event gives up after about 75 seconds of failed attempts. Raise `OUTBOX_MAX_ATTEMPTS` if a longer broker outage should heal by itself.
 
 ## Bookings are being rejected as conflicts
 
@@ -90,6 +97,7 @@ A 409 `APPOINTMENT_CONFLICT` is correct behaviour when a slot is genuinely taken
 docker compose exec postgres psql -U "$POSTGRES_USER" -d healthcare -c \
   "SELECT doctor_id, count(*) FROM appointments WHERE status <> 'Cancelled' AND start_at > NOW() GROUP BY doctor_id ORDER BY 2 DESC;"
 curl -s localhost:30007/doctors/1/availability
+curl -s 'localhost:30007/doctors/1/openings?duration=30'
 ```
 
 The database enforces this with an exclusion constraint, so the ratio cannot be "fixed" by changing application code — widen availability instead. If you see conflicts during a load test, that is a defect: the load test assigns every iteration its own slot.
@@ -109,7 +117,7 @@ curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
 
 Many failures against one account suggest a brute-force attempt; many across different accounts suggest credential stuffing. Denials from a single account are more often a broken client calling an administrator route with a patient token.
 
-Rate limiting is Redis-backed and **fails open** by design, so it stops helping if Redis is down:
+Rate limiting is Redis-backed and **fails open** by design, so it stops helping if Redis is down. Sign-in is refused with `503` in that state:
 
 ```bash
 curl -s localhost:30007/rate-limit/status

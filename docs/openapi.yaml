@@ -53,7 +53,18 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: Return the caller role and scoped patient ID
       responses:
-        "200": { description: Current identity }
+        "200":
+          description: Current identity
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email, role, patientId, fullName]
+                properties:
+                  email: { type: string }
+                  role: { enum: [patient, admin, doctor] }
+                  patientId: { type: [integer, "null"] }
+                  fullName: { type: [string, "null"] }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /doctors:
     get:
@@ -99,6 +110,77 @@ paths:
       responses:
         "201": { description: Created }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /doctors/{id}:
+    get:
+      summary: Read one clinician
+      description: Internal notes are present only for an administrator's token.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Clinician
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Doctor" }
+        "404": { description: Not found }
+  /doctors/{id}/openings:
+    get:
+      summary: Free times for one clinician, day by day
+      description: >-
+        Applies the booking rules themselves. Dates are calendar dates in the clinician's time
+        zone. Never reveals who holds a time. Not cached.
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - name: from
+          in: query
+          description: First day, inclusive. Defaults to today at the clinic.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Last day, inclusive. Needs from, and is at most 41 days after it.
+          schema: { type: string, format: date }
+        - { $ref: "#/components/parameters/Duration" }
+        - name: excludeAppointmentId
+          in: query
+          description: >-
+            Ignore this visit, to offer times for moving it. Requires the token of its patient or
+            of an administrator.
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Free times
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DoctorOpenings" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Clinician or excluded visit not found }
+  /openings:
+    get:
+      summary: The next free times for several clinicians
+      description: Looks 42 days ahead. Unknown clinicians are left out. Not cached.
+      parameters:
+        - name: doctorIds
+          in: query
+          required: true
+          description: Up to 30 comma-separated ids, answered in this order
+          schema: { type: string, example: "3,1" }
+        - { $ref: "#/components/parameters/Duration" }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: perDoctor
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 12, default: 3 }
+      responses:
+        "200":
+          description: Next free times
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/NextOpenings" }
+        "400": { $ref: "#/components/responses/ValidationError" }
   /doctors/{id}/availability:
     get:
       summary: Read weekly clinician availability
@@ -123,7 +205,12 @@ paths:
     put:
       security: [{ bearerAuth: [] }]
       summary: Replace availability (administrator only)
-      parameters: [{ $ref: "#/components/parameters/Id" }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - name: timeZone
+          in: query
+          description: IANA zone the hours are written in. Kept when left out.
+          schema: { type: string, example: Australia/Melbourne }
       requestBody:
         {
           required: true,
@@ -154,10 +241,27 @@ paths:
             in: query,
             schema: { type: string, enum: [Booked, Completed, Cancelled] },
           }
+        - { name: doctorId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - name: from
+          in: query
+          description: Inclusive
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: Exclusive, at most 366 days after from
+          schema: { type: string, format: date-time }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [scheduledAtAsc, scheduledAtDesc]
+            default: scheduledAtAsc
       responses:
         "200":
           {
             description: Appointments,
+            headers: { X-Pagination: { schema: { type: string } } },
             content:
               {
                 application/json:
@@ -187,6 +291,14 @@ paths:
         "201":
           {
             description: Booked,
+            headers:
+              {
+                Idempotency-Replayed:
+                  {
+                    description: true when this is the stored answer to an earlier request,
+                    schema: { type: string },
+                  },
+              },
             content:
               {
                 application/json:
@@ -200,11 +312,18 @@ paths:
       summary: Read a role-scoped appointment
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { description: Appointment }
+        "200":
+          description: Appointment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
         "404": { description: Not found or not visible to the caller }
     put:
       security: [{ bearerAuth: [] }]
-      summary: Reschedule, update, or cancel a visible appointment
+      summary: Move, edit, cancel, or complete a visible appointment
+      description: >-
+        Fields left out keep their value. Sending the version that was read makes the edit
+        conditional on it. Cancelling or completing changes the status and notes only.
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody:
         {
@@ -212,12 +331,26 @@ paths:
           content:
             {
               application/json:
-                { schema: { $ref: "#/components/schemas/AppointmentRequest" } },
+                { schema: { $ref: "#/components/schemas/AppointmentUpdate" } },
             },
         }
       responses:
-        "200": { description: Updated }
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { description: Not found or not visible to the caller }
         "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      security: [{ bearerAuth: [] }]
+      summary: Erase an appointment (administrator only)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Erased }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Not found }
   /audit-events:
     get:
       security: [{ bearerAuth: [] }]
@@ -336,6 +469,11 @@ components:
           maxLength: 128,
           pattern: "^[A-Za-z0-9_.:-]+$",
         }
+    Duration:
+      name: duration
+      in: query
+      description: Visit length in minutes, a multiple of 15
+      schema: { type: integer, minimum: 15, maximum: 120, default: 30 }
     Id:
       {
         name: id,
@@ -362,7 +500,8 @@ components:
     Conflict:
       description: >-
         Conflicting account or appointment state. For appointment writes the error code is
-        DOCTOR_UNAVAILABLE or APPOINTMENT_CONFLICT. APPOINTMENT_CONFLICT is returned whether the
+        DOCTOR_UNAVAILABLE, APPOINTMENT_CONFLICT, APPOINTMENT_STALE,
+        APPOINTMENT_LIFECYCLE_INVALID, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_REQUEST_IN_PROGRESS. APPOINTMENT_CONFLICT is returned whether the
         overlap was detected by the pre-check, by the in-transaction re-check under the clinician
         advisory lock, or by the database exclusion constraint.
   schemas:
@@ -441,7 +580,57 @@ components:
         specialty: { type: string }
         location: { type: string }
         availableDays: { type: array, items: { type: string } }
-        notes: { type: string }
+        timeZone: { type: string, readOnly: true, example: Australia/Melbourne }
+        notes:
+          type: string
+          description: Internal. Returned to administrators only.
+    Opening:
+      type: object
+      required: [startAt, endAt]
+      properties:
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+    DoctorOpenings:
+      type: object
+      required:
+        [
+          doctorId,
+          timeZone,
+          today,
+          durationMinutes,
+          cadenceMinutes,
+          hoursPublished,
+          days,
+        ]
+      properties:
+        doctorId: { type: integer }
+        timeZone: { type: string }
+        today: { type: string, format: date }
+        durationMinutes: { type: integer }
+        cadenceMinutes: { type: integer }
+        hoursPublished: { type: boolean }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, status, slots]
+            properties:
+              date: { type: string, format: date }
+              status: { enum: [open, full, closed, past] }
+              slots:
+                type: array
+                items: { $ref: "#/components/schemas/Opening" }
+    NextOpenings:
+      type: object
+      required: [doctorId, timeZone, hoursPublished, horizonDays, next]
+      properties:
+        doctorId: { type: integer }
+        timeZone: { type: string }
+        hoursPublished: { type: boolean }
+        horizonDays: { type: integer }
+        next:
+          type: array
+          items: { $ref: "#/components/schemas/Opening" }
     AvailabilitySlot:
       type: object
       required: [dayOfWeek, startTime, endTime]
@@ -464,9 +653,33 @@ components:
         endAt: { type: string, format: date-time }
         status: { enum: [Booked, Completed, Cancelled] }
         notes: { type: string }
+    AppointmentUpdate:
+      type: object
+      description: At least one field to change. A whole appointment may be sent back.
+      properties:
+        id: { type: integer, description: Ignored; the path decides }
+        version: { type: integer, minimum: 1 }
+        patientName: { type: string }
+        specialist: { type: string }
+        date: { type: string, format: date-time }
+        patientId: { type: [integer, "null"] }
+        doctorId: { type: [integer, "null"] }
+        startAt: { type: [string, "null"], format: date-time }
+        endAt: { type: [string, "null"], format: date-time }
+        status: { enum: [Booked, Completed, Cancelled] }
+        notes: { type: string }
     Appointment:
-      allOf:
-        - $ref: "#/components/schemas/AppointmentRequest"
-        - type: object
-          required: [id]
-          properties: { id: { type: integer } }
+      type: object
+      required: [id, patientName, specialist, date, status, notes, version]
+      properties:
+        id: { type: integer }
+        version: { type: integer, minimum: 1 }
+        patientName: { type: string }
+        specialist: { type: string }
+        date: { type: string, format: date-time }
+        patientId: { type: [integer, "null"] }
+        doctorId: { type: [integer, "null"] }
+        startAt: { type: [string, "null"], format: date-time }
+        endAt: { type: [string, "null"], format: date-time }
+        status: { enum: [Booked, Completed, Cancelled] }
+        notes: { type: string }

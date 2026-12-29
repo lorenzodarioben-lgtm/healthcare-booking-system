@@ -1,23 +1,24 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import test from "node:test";
 import {
   LIMITS,
-  RUN_BAND_COUNT,
+  VISIT_MINUTES,
   bookingSlot,
-  nextOccurrence,
+  openStarts,
+  openingWindows,
   resolveLoad,
   resolveTarget,
-  runBand,
-  sequenceFor,
-  toMinutes,
+  slotsNeeded,
 } from "../../load-tests/lib/plan.js";
 
-const availability = {
-  dayOfWeek: 1,
-  startTime: "08:00:00",
-  endTime: "17:00:00",
-};
-const NOW = Date.UTC(2030, 0, 1, 12, 0, 0);
+// The service's own rules decide what a valid question and a free time are.
+const service = (file) =>
+  createRequire(
+    new URL("../../appointment-service/package.json", import.meta.url),
+  )(`./src/${file}`);
+const { doctorOpeningsQuerySchema } = service("http/schemas.js");
+const { fitsPublishedHours, freeSlotsOn } = service("domain/clinic-time.js");
 
 test("a load test refuses to run without an explicit target", () => {
   assert.throws(() => resolveTarget({}), /BASE_URL is required/);
@@ -102,130 +103,88 @@ test("load is conservative by default and capped at a safety limit", () => {
   }
 });
 
-test("booking slots are always in the future and inside published availability", () => {
-  const slot = bookingSlot(0, availability, NOW);
-  const start = new Date(slot.startAt);
-  assert.equal(start.getUTCDay(), availability.dayOfWeek);
-  assert.equal(
-    start.getTime() > NOW + 6 * 86400000,
-    true,
-    "slots must be at least a week out",
-  );
-  assert.equal(
-    start.toISOString().slice(11, 16) >= availability.startTime.slice(0, 5),
-    true,
-  );
-  assert.equal(
-    new Date(slot.endAt).toISOString().slice(11, 16) <=
-      availability.endTime.slice(0, 5),
-    true,
-  );
-  assert.equal((new Date(slot.endAt) - start) / 60000, 15);
-});
-
-test("every iteration across every virtual user receives a distinct slot", () => {
-  const seen = new Set();
-  for (let vu = 1; vu <= LIMITS.maxVus; vu += 1) {
-    for (let iteration = 0; iteration < 20; iteration += 1) {
-      const slot = bookingSlot(
-        sequenceFor(vu, iteration, 0),
-        availability,
-        NOW,
-      );
-      assert.equal(
-        seen.has(slot.startAt),
-        false,
-        `duplicate slot ${slot.startAt} for VU ${vu} iteration ${iteration}`,
-      );
-      seen.add(slot.startAt);
-    }
-  }
-  assert.equal(seen.size, LIMITS.maxVus * 20);
-});
-
-test("consecutive runs book into separate bands so a rerun is not a conflict storm", () => {
-  const minute = 60000;
-  const first = runBand(Date.UTC(2030, 0, 1, 12, 0));
-  const second = runBand(Date.UTC(2030, 0, 1, 12, 0) + minute);
-  assert.notEqual(first, second);
-
-  const slotsOf = (band) =>
-    new Set(
-      Array.from(
-        { length: 200 },
-        (_unused, index) =>
-          bookingSlot(
-            sequenceFor(
-              1 + (index % LIMITS.maxVus),
-              Math.floor(index / LIMITS.maxVus),
-              band,
-            ),
-            availability,
-            NOW,
-          ).startAt,
-      ),
-    );
-  const firstRun = slotsOf(first);
-  const secondRun = slotsOf(second);
-  for (const slot of firstRun)
+test("free times are asked for in windows the API accepts, a week out and without a shared day", () => {
+  const windows = openingWindows("2030-01-01");
+  assert.equal(windows[0].from, "2030-01-08");
+  for (const [index, window] of windows.entries()) {
     assert.equal(
-      secondRun.has(slot),
-      false,
-      `run bands must not share slot ${slot}`,
+      doctorOpeningsQuerySchema.safeParse({
+        ...window,
+        duration: String(VISIT_MINUTES),
+      }).success,
+      true,
+      `${window.from} to ${window.to} must be accepted`,
     );
-});
-
-test("run bands wrap rather than growing without bound", () => {
-  const bands = new Set(
-    Array.from({ length: 500 }, (_unused, minute) => runBand(minute * 60000)),
-  );
-  assert.equal(bands.size, RUN_BAND_COUNT);
-  assert.equal(Math.max(...bands), RUN_BAND_COUNT - 1);
-  // The furthest slot a run can request must stay a sane calendar date, not a
-  // thousand years out.
-  const furthest = bookingSlot(
-    sequenceFor(LIMITS.maxVus, 19, RUN_BAND_COUNT - 1),
-    availability,
-    NOW,
-  );
-  assert.equal(
-    new Date(furthest.startAt).getUTCFullYear() < 2065,
-    true,
-    `furthest slot was ${furthest.startAt}`,
-  );
-});
-
-test("a full day rolls forward a week rather than overflowing the closing time", () => {
-  const perDay =
-    (toMinutes(availability.endTime) - toMinutes(availability.startTime)) / 15;
-  const last = bookingSlot(perDay - 1, availability, NOW);
-  const rolled = bookingSlot(perDay, availability, NOW);
-  assert.equal(new Date(last.endAt).toISOString().slice(11, 16), "17:00");
-  assert.equal(new Date(rolled.startAt).toISOString().slice(11, 16), "08:00");
-  assert.equal(new Date(rolled.startAt) > new Date(last.endAt), true);
-  const calendarDays =
-    (Date.parse(`${rolled.startAt.slice(0, 10)}T00:00:00Z`) -
-      Date.parse(`${last.startAt.slice(0, 10)}T00:00:00Z`)) /
-    86400000;
-  assert.equal(
-    calendarDays,
-    7,
-    "a full day must roll forward exactly one week",
-  );
-});
-
-test("availability that cannot hold a booking yields no slot", () => {
-  assert.equal(bookingSlot(0, null, NOW), null);
-  assert.equal(
-    bookingSlot(0, { dayOfWeek: 1, startTime: "09:00", endTime: "09:10" }, NOW),
-    null,
-  );
-});
-
-test("the next occurrence lands on the requested weekday", () => {
-  for (let dayOfWeek = 0; dayOfWeek <= 6; dayOfWeek += 1) {
-    const occurrence = nextOccurrence(NOW, dayOfWeek, 7);
-    assert.equal(occurrence.getUTCDay(), dayOfWeek);
-    assert.equal(occurrence.getTime() >= NOW, true);
+    if (index) assert.equal(window.from > windows[index - 1].to, true);
   }
+});
+
+test("booked times fit hours kept in the clinician's own zone, and a rerun gets different ones", () => {
+  const timeZone = "Australia/Melbourne";
+  const windows = [1, 3].map((dayOfWeek) => ({
+    dayOfWeek,
+    startTime: "08:30",
+    endTime: "12:30",
+  }));
+  const published = (busy) => ({
+    days: Array.from({ length: 28 }, (_unused, index) =>
+      freeSlotsOn(
+        new Date(Date.UTC(2030, 0, 8 + index)).toISOString().slice(0, 10),
+        {
+          windows,
+          busy,
+          timeZone,
+          durationMinutes: VISIT_MINUTES,
+          now: Date.UTC(2030, 0, 1),
+        },
+      ),
+    ),
+  });
+  const book = (busy) => {
+    const starts = openStarts(published(busy));
+    return Array.from({ length: 50 }, (_unused, iteration) =>
+      bookingSlot(iteration, starts),
+    );
+  };
+  const first = book([]);
+  for (const slot of first)
+    assert.equal(
+      fitsPublishedHours(slot.startAt, slot.endAt, windows, timeZone),
+      true,
+      slot.startAt,
+    );
+  const taken = new Set(first.map((slot) => slot.startAt));
+  assert.equal(taken.size, 50);
+  for (const slot of book(first)) assert.equal(taken.has(slot.startAt), false);
+});
+
+test("every iteration books a different time, exactly as published, and none is invented at the end", () => {
+  const starts = Array.from({ length: 1500 }, (_unused, index) =>
+    new Date(
+      Date.UTC(2030, 0, 8) + index * VISIT_MINUTES * 60000,
+    ).toISOString(),
+  );
+  const openings = {
+    days: [
+      { slots: starts.slice(0, 700).map((startAt) => ({ startAt })) },
+      { slots: [] },
+      { slots: starts.slice(700).map((startAt) => ({ startAt })) },
+    ],
+  };
+  const published = openStarts(openings);
+  assert.deepEqual(published, starts);
+  let previousEnd = 0;
+  for (let iteration = 0; iteration < starts.length; iteration += 1) {
+    const slot = bookingSlot(iteration, published);
+    assert.equal(slot.startAt, starts[iteration]);
+    assert.equal(Date.parse(slot.startAt) >= previousEnd, true);
+    previousEnd = Date.parse(slot.endAt);
+    assert.equal(previousEnd - Date.parse(slot.startAt), VISIT_MINUTES * 60000);
+  }
+  assert.equal(bookingSlot(starts.length, published), null);
+});
+
+test("a read-only run asks for no free times", () => {
+  assert.equal(slotsNeeded(resolveLoad({})), 150);
+  assert.equal(slotsNeeded(resolveLoad({ BOOKING: "false" })), 0);
 });

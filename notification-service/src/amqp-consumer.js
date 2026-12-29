@@ -3,6 +3,10 @@ const amqp = require("amqplib");
 // /queue/status and /health surface this value, so it is reduced to a fixed token.
 // Raw driver and handler messages are unbounded and can embed the broker URL, its
 // credentials, or event content.
+
+// A broker that accepts a connection but never answers must not stop reconnection.
+const CONNECT_TIMEOUT_MS = 10000;
+
 // Broker metadata is untrusted input here, so the publisher's normalisation is
 // repeated rather than assumed. An unusable value becomes null instead of being
 // stored or logged as-is.
@@ -18,53 +22,150 @@ function stateOf(error) {
   return "unavailable";
 }
 
+function safeRetryCount(headers) {
+  const raw = Number(headers?.["x-retry-count"] ?? 0);
+  return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
+}
+
 function createNotificationConsumer(config = { enabled: false }, connect = amqp.connect) {
   const status = { enabled: Boolean(config.enabled), connected: false, consumedCount: 0, retriedCount: 0, deadLetteredCount: 0, duplicateCount: 0, lastError: config.enabled ? null : "disabled" };
   const maxAttempts = config.maxAttempts || 3;
-  let connection; let channel;
+  const reconnectBaseMs = config.reconnectBaseMs ?? 1000;
+  const reconnectMaxMs = config.reconnectMaxMs ?? 30000;
+  let connection = null;
+  let channel = null;
+  let consumerTag = null;
+  let reconnectTimer = null;
+  let reconnectAttempt = 0;
+  let stopped = false;
+  let handlerRef = null;
+
+  function scheduleReconnect() {
+    if (stopped || !config.enabled || !handlerRef || reconnectTimer) return;
+    const delay = Math.min(reconnectBaseMs * 2 ** reconnectAttempt, reconnectMaxMs);
+    reconnectAttempt += 1;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connectAndConsume(handlerRef).catch(() => {});
+    }, delay);
+    reconnectTimer.unref?.();
+  }
+
+  // A closed channel can leave its connection open, so the connection is closed too
+  // before a new one replaces it. Events from an already replaced connection are ignored.
+  function handleDisconnect(failed, error) {
+    if (error) status.lastError = stateOf(error);
+    if (stopped || connection !== failed) return;
+    failed.close?.()?.catch?.(() => {});
+    status.connected = false;
+    channel = null;
+    connection = null;
+    consumerTag = null;
+    scheduleReconnect();
+  }
+
+  async function connectAndConsume(onEvent) {
+    if (stopped || !config.enabled) return;
+    try {
+      const nextConnection = await connect(config.url, { timeout: CONNECT_TIMEOUT_MS });
+      if (stopped) {
+        await nextConnection.close?.().catch(() => {});
+        return;
+      }
+      connection = nextConnection;
+      nextConnection.on?.("error", (error) => handleDisconnect(nextConnection, error));
+      nextConnection.on?.("close", () => handleDisconnect(nextConnection));
+      const nextChannel = nextConnection.createConfirmChannel
+        ? await nextConnection.createConfirmChannel()
+        : await nextConnection.createChannel();
+      nextChannel.on?.("error", (error) => handleDisconnect(nextConnection, error));
+      nextChannel.on?.("close", () => handleDisconnect(nextConnection));
+
+      const deadLetterExchange = `${config.exchange}.dead-letter`;
+      await nextChannel.assertExchange(config.exchange, "topic", { durable: true });
+      await nextChannel.assertExchange(deadLetterExchange, "topic", { durable: true });
+      await nextChannel.assertQueue(`${config.queue}.dlq`, { durable: true });
+      await nextChannel.bindQueue(`${config.queue}.dlq`, deadLetterExchange, "#");
+      await nextChannel.assertQueue(config.queue, { durable: true, arguments: { "x-dead-letter-exchange": deadLetterExchange } });
+      await nextChannel.bindQueue(config.queue, config.exchange, "appointment.created");
+      await nextChannel.prefetch(1);
+      const consumed = await nextChannel.consume(config.queue, async (message) => {
+        if (!message) return;
+        const attempt = safeRetryCount(message.properties?.headers);
+        let event;
+        try {
+          event = JSON.parse(message.content.toString("utf8"));
+        } catch {
+          status.lastError = "invalid_payload";
+          status.deadLetteredCount += 1;
+          try { nextChannel.nack(message, false, false); } catch { /* channel closed */ }
+          return;
+        }
+        try {
+          const correlationId = safeCorrelationId(message.properties?.correlationId) || safeCorrelationId(event.correlationId);
+          const outcome = await onEvent({ ...event, correlationId }, "amqp", attempt + 1);
+          if (outcome?.duplicate) status.duplicateCount += 1;
+          else status.consumedCount += 1;
+          try { nextChannel.ack(message); } catch { /* channel closed */ }
+        } catch (error) {
+          status.lastError = stateOf(error);
+          if (error?.statusCode === 400 || attempt + 1 >= maxAttempts) {
+            status.deadLetteredCount += 1;
+            try { nextChannel.nack(message, false, false); } catch { /* channel closed */ }
+            return;
+          }
+          try {
+            const routingKey = message.fields?.routingKey || "appointment.created";
+            nextChannel.publish(config.exchange, routingKey, message.content, { ...(message.properties || {}), persistent: true, headers: { ...(message.properties?.headers || {}), "x-retry-count": attempt + 1 } });
+            await nextChannel.waitForConfirms?.();
+            status.retriedCount += 1;
+            nextChannel.ack(message);
+          } catch (publishError) {
+            status.lastError = stateOf(publishError);
+            try { nextChannel.nack(message, false, true); } catch { /* channel closed */ }
+          }
+        }
+      });
+      if (stopped || connection !== nextConnection) return;
+      channel = nextChannel;
+      consumerTag = consumed?.consumerTag || null;
+      reconnectAttempt = 0;
+      status.connected = true;
+      status.lastError = null;
+    } catch (error) {
+      const failed = connection;
+      connection = null;
+      channel = null;
+      failed?.close?.()?.catch?.(() => {});
+      status.connected = false;
+      status.lastError = stateOf(error);
+      scheduleReconnect();
+    }
+  }
+
   return {
     status: () => ({ ...status, queue: config.queue, exchange: config.exchange, deadLetterQueue: `${config.queue}.dlq`, maxAttempts }),
     async start(onEvent) {
       if (!config.enabled) return;
-      try {
-        connection = await connect(config.url);
-        channel = await connection.createChannel();
-        const deadLetterExchange = `${config.exchange}.dead-letter`;
-        await channel.assertExchange(config.exchange, "topic", { durable: true });
-        await channel.assertExchange(deadLetterExchange, "topic", { durable: true });
-        await channel.assertQueue(`${config.queue}.dlq`, { durable: true });
-        await channel.bindQueue(`${config.queue}.dlq`, deadLetterExchange, "appointment.created");
-        await channel.assertQueue(config.queue, { durable: true, arguments: { "x-dead-letter-exchange": deadLetterExchange } });
-        await channel.bindQueue(config.queue, config.exchange, "appointment.created");
-        await channel.prefetch(1);
-        await channel.consume(config.queue, async (message) => {
-          if (!message) return;
-          const attempt = Number(message.properties?.headers?.["x-retry-count"] || 0);
-          try {
-            const event = JSON.parse(message.content.toString("utf8"));
-            const correlationId = safeCorrelationId(message.properties?.correlationId) || safeCorrelationId(event.correlationId);
-            const outcome = await onEvent({ ...event, correlationId }, "amqp", attempt + 1);
-            if (outcome?.duplicate) status.duplicateCount += 1;
-            else status.consumedCount += 1;
-            channel.ack(message);
-          } catch (error) {
-            status.lastError = stateOf(error);
-            if (attempt + 1 >= maxAttempts) { status.deadLetteredCount += 1; channel.nack(message, false, false); return; }
-            channel.publish(config.exchange, "appointment.created", message.content, { ...(message.properties || {}), persistent: true, headers: { ...(message.properties?.headers || {}), "x-retry-count": attempt + 1 } });
-            status.retriedCount += 1;
-            channel.ack(message);
-          }
-        });
-        status.connected = true; status.lastError = null;
-      } catch (error) { status.connected = false; status.lastError = stateOf(error); }
+      stopped = false;
+      handlerRef = onEvent;
+      await connectAndConsume(onEvent);
     },
     async stop() {
-      // Closing the channel stops new deliveries first, then the connection flushes
-      // acknowledgements. Both calls are optional so shutdown is safe after a
-      // failed connection attempt and for lightweight test doubles.
-      await channel?.close?.().catch(() => {});
-      await connection?.close?.().catch(() => {});
-      channel = null; connection = null;
+      stopped = true;
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      const activeChannel = channel;
+      const activeConnection = connection;
+      const activeTag = consumerTag;
+      channel = null;
+      connection = null;
+      consumerTag = null;
+      if (activeTag) await activeChannel?.cancel?.(activeTag).catch(() => {});
+      await activeChannel?.close?.().catch(() => {});
+      await activeConnection?.close?.().catch(() => {});
       status.connected = false;
     }
   };

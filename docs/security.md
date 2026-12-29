@@ -3,9 +3,8 @@
 ## Implemented controls
 
 - **Identity:** local passwords are hashed with bcrypt; access tokens are HS256 JWTs with issuer/audience checks. PostgreSQL registration serialises case-insensitive email creation and writes the patient and account records in one transaction, so a concurrent sign-up cannot leave an orphan patient record.
-- **Authorization:** patients can only list, read, update, or delete appointments whose `patientId` matches their token. Patient records, clinician writes, and availability writes require `admin`.
+- **Authorization:** patients can only list, read, and update appointments whose `patientId` matches their token, and cancel rather than delete them. Deleting, patient records, clinician writes, and availability writes require `admin`.
 - **Input handling:** Zod schemas validate route parameters, query filters, request payloads, and many public responses. PostgreSQL calls use parameterized values.
-- **Browser rendering:** dynamic patient-facing clinician and appointment text is HTML-escaped before it is placed into generated markup, so user-entered notes and directory content remain text rather than executable markup.
 - **Browser integration:** CORS permits only the request headers used by the documented browser protocol and explicitly exposes correlation, cache, pagination, and idempotency result headers.
 - **Errors, browser boundaries, and logs:** error responses avoid infrastructure detail in production. Both the API and the Nginx edge emit anti-framing, MIME-sniffing, referrer, permissions, and cross-origin isolation headers; the edge also provides a restrictive content-security policy. API responses carrying private data are marked `no-store`. Structured request logs redact authorization, cookie, password, token, and secret fields.
 - **Abuse control:** Redis-backed rate limiting is bounded and has an explicit status endpoint. Log-in, registration, and appointment-write requests use separate buckets. Registration also rejects common or trivially repeated passwords before hashing. Availability and conflict checks constrain appointment writes, and a PostgreSQL exclusion constraint makes a double booking impossible even under concurrent requests.
@@ -41,5 +40,6 @@ The Kubernetes network policies are examples. Enforcement depends on the chosen 
 - No MFA, password-reset, email verification, account lockout, audit-log retention policy, or external identity provider is implemented.
 - The audit trail is an engineering record, not a regulatory or clinical compliance artefact. The append-only trigger is a safeguard, not tamper-proof storage: a role with sufficient privilege can drop it, so real immutability needs these rows shipped to append-only external storage. The table stores account email addresses as the actor identifier, records no client IP address, and has no retention or archival policy.
 - No clinical consent, medical-record, billing, real reminder, or real notification-provider integration exists.
+- Nginx does not forward the caller's address, so everyone who arrives through the gateway shares one rate-limit bucket per route.
 - Redis rate limiting intentionally fails open to preserve basic service availability; protect public deployment with an edge rate limiter/WAF as well.
 - This project has not completed a security audit, penetration test, privacy assessment, availability exercise, or formal WCAG audit. It must not be represented as certified or production-ready for handling sensitive health information without those activities.

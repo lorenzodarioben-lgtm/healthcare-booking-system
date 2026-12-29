@@ -10,6 +10,11 @@ const targets = [
   "appointment-service/tests",
   "notification-service/src",
   "notification-service/tests",
+  "scripts",
+];
+const entryPoints = [
+  "appointment-service/server.js",
+  "notification-service/server.js",
 ];
 
 function filesBelow(directory) {
@@ -18,13 +23,13 @@ function filesBelow(directory) {
   return readdirSync(absolute, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
       ? filesBelow(join(directory, entry.name))
-      : entry.name.endsWith(".js")
+      : /\.m?js$/.test(entry.name)
         ? [join(directory, entry.name)]
         : [],
   );
 }
 
-for (const file of targets.flatMap(filesBelow)) {
+for (const file of [...entryPoints, ...targets.flatMap(filesBelow)]) {
   execFileSync(process.execPath, ["--check", file], {
     cwd: root,
     stdio: "inherit",
@@ -58,7 +63,8 @@ const tracked = execFileSync("git", ["ls-files", "-z"], {
 })
   .toString("utf8")
   .split("\0")
-  .filter(Boolean);
+  // A tracked file that has been deleted but not yet committed has nothing to read.
+  .filter((file) => file && existsSync(join(root, file)));
 const secretMarkers = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
   /AKIA[0-9A-Z]{16}/,

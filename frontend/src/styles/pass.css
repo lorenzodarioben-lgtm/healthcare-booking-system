@@ -1,0 +1,994 @@
+/* ---- Pages on plain paper --------------------------------------------------------- */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.page__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: clamp(0.75rem, 2.4vh, 1.5rem) var(--edge) 0;
+}
+.page__main {
+  flex: 1;
+  width: 100%;
+  max-width: 88rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 7vh, 5rem) var(--edge) clamp(4rem, 10vh, 7rem);
+}
+.page__head {
+  display: grid;
+  gap: 1.5rem;
+}
+.page__me {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+}
+.page__lead {
+  max-width: 34rem;
+  margin-top: 1rem;
+  font-size: 1.1875rem;
+}
+.page__head .page__lead {
+  margin: 0;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  margin-top: 2rem;
+}
+.acts__last {
+  margin-left: auto;
+}
+
+/* ---- The pass ----------------------------------------------------------------------- */
+.pass {
+  --w: clamp(15.5rem, 23vw, 20.5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--w) * 2 + 2rem));
+  column-gap: 2rem;
+  align-items: center;
+}
+.page--pass .pass,
+.page--visits .pass {
+  margin-top: clamp(1.5rem, 4vh, 3rem);
+}
+.pass__facts {
+  display: grid;
+  gap: 0.75rem;
+  align-content: center;
+}
+.pass__standing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-weight: 600;
+}
+/* Up for a visit to come, down for one that is over, and barred for one that is off. */
+.pass__standing[data-of]::before {
+  content: "";
+  width: 1.5rem;
+  height: 0.75rem;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--gorse);
+  border: 1.5px solid var(--ink);
+}
+.pass__standing:is([data-of="passed"], [data-of="completed"])::before {
+  transform: scaleY(-1);
+  background: var(--shallows);
+}
+.pass__standing[data-of="cancelled"] {
+  color: var(--rust);
+}
+.pass__standing[data-of="cancelled"]::before {
+  height: 0;
+  border-width: 1.5px 0 0;
+  border-color: var(--rust);
+  border-radius: 0;
+}
+.pass__day {
+  font-size: clamp(2.5rem, 1.4rem + 2.6vw, 4.125rem);
+}
+.pass__time {
+  font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.625rem);
+  letter-spacing: -0.012em;
+}
+[data-standing="cancelled"] :is(.pass__day, .pass__time) {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--rust);
+  color: var(--muted);
+}
+.pass__who {
+  max-width: 30rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+.pass__who > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  padding: 0.5625rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.pass__who dt {
+  color: var(--muted);
+}
+.pass__who dd {
+  overflow-wrap: anywhere;
+}
+.pass__stand {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.pass__object {
+  --a: 0;
+  --tx: 0;
+  --ty: 0;
+  position: relative;
+  width: var(--w);
+  aspect-ratio: 5 / 7;
+  perspective: calc(var(--w) * 5);
+  /* Shut, it can be as large as its wall. Open, it steps back so both halves are on it. */
+  --back: calc(1 - var(--a) * var(--tuck, 0));
+  transform: translateX(calc(var(--a) * 50% * var(--back))) scale(var(--back));
+  touch-action: pan-y;
+  user-select: none;
+}
+.pass__object[data-opens] {
+  cursor: grab;
+}
+.pass__object[data-opens]:active {
+  cursor: grabbing;
+}
+/* It lies on the page, so its shadow is close and short. */
+.pass__object::before {
+  content: "";
+  position: absolute;
+  inset: 3% 1% -2.5%;
+  border-radius: 6px;
+  background: rgb(14 42 51 / 0.6);
+  filter: blur(18px);
+  opacity: 0.7;
+}
+.pass__leaf {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* A little rounder than the cover, or its dark edge shows at the corners when shut. */
+  border-radius: 7px;
+  background: var(--shallows);
+  isolation: isolate;
+}
+.bay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bay g[class] {
+  will-change: transform;
+}
+.bay__far {
+  transform: translateX(calc(var(--tx, 0) * 3px));
+}
+.bay__sun {
+  transform: translateX(calc(var(--tx, 0) * 2px));
+}
+.bay__mid {
+  transform: translate(calc(var(--tx, 0) * -5px), calc(var(--ty, 0) * -1px));
+}
+.bay__near {
+  transform: translate(calc(var(--tx, 0) * -13px), calc(var(--ty, 0) * -5px));
+}
+.bay__bite {
+  opacity: 0;
+}
+[data-moon] .bay__bite {
+  opacity: 1;
+}
+.pass__drop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: calc(1 - var(--a) * 1.6);
+  transform: translate(calc(var(--tx) * -4px + 3px), calc(5px - var(--ty) * 3px));
+}
+.pass__drop path {
+  fill: rgb(10 29 38 / 0.62);
+  filter: blur(5px);
+}
+/* The crease: a narrow shadow that shortens as the cover comes away from it. */
+.pass__crease {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  transform-origin: 0 50%;
+  transform: scaleX(calc(1.15 - var(--a) * 0.85));
+  background: linear-gradient(90deg, rgb(10 29 38 / 0.62), rgb(10 29 38 / 0.16) 38%, transparent);
+}
+.pass__inner {
+  position: absolute;
+  inset: auto 0 5.5%;
+  text-align: center;
+  color: var(--salt);
+  opacity: calc(var(--a) * 2.4 - 1.2);
+}
+.pass__inner span,
+.pass__lock span {
+  display: block;
+  font-size: calc(var(--w) * 0.082);
+  letter-spacing: -0.008em;
+}
+.pass__inner span:first-child,
+.pass__lock .pass__big {
+  font-size: calc(var(--w) * 0.22);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+.pass :is(.pass__inner, .pass__lock) small {
+  font-size: 0.44em;
+  letter-spacing: 0;
+}
+.pass__cover {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--a) * -177deg));
+}
+.pass__front,
+.pass__inside {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.pass__plaster {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: url(../art/pass/plaster.webp) 50% 50% / cover;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 420' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H300V420H0ZM52 294V170A98 98 0 0 1 248 170V294Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 420' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H300V420H0ZM52 294V170A98 98 0 0 1 248 170V294Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+/* The thickness of the board, seen where it is cut. */
+.pass__lip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pass__lip path {
+  fill: none;
+  stroke: #eef4f3;
+  stroke-width: 2.6;
+}
+.pass__lip path + path {
+  stroke: none;
+}
+/* One line of foil round the opening and a small sun above it. */
+.pass__foil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, #a9700f 8%, #f0c13a 26%, #fff3b8 34%, #e2a521 44%, #b77a14 60%, #ffe487 72%, #c98d1c 88%);
+  background-size: 260% 180%;
+  background-position: calc(50% + var(--tx) * 48%) calc(50% + var(--ty) * 40%);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 420' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='2.2'%3E%3Cpath d='M41 300V170A109 109 0 0 1 259 170V300M30 305.5H270M141 40a9 9 0 0 1 18 0ZM150 26v-7M139 29.500l-4-5.500M161 29.500l4-5.500M133 37l-6-2M167 37l6-2'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 420' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='2.2'%3E%3Cpath d='M41 300V170A109 109 0 0 1 259 170V300M30 305.5H270M141 40a9 9 0 0 1 18 0ZM150 26v-7M139 29.500l-4-5.500M161 29.500l4-5.500M133 37l-6-2M167 37l6-2'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+.pass__lock {
+  position: absolute;
+  inset: auto 0 3.6%;
+  text-align: center;
+}
+.pass__lock .mark {
+  width: calc(var(--w) * 0.11);
+  margin: 0 auto calc(var(--w) * 0.05);
+}
+/* Shutters stand folded into the sides of the opening until a visit is called off. */
+.pass__shutters {
+  position: absolute;
+  inset: 17.1% 17.33% 30%;
+  overflow: hidden;
+  border-radius: 50% 50% 0 0 / 44.2% 44.2% 0 0;
+}
+.pass__shutters i {
+  position: absolute;
+  inset: 0 50% 0 0;
+  transform: translateX(-102%);
+  background: repeating-linear-gradient(#8fa5ac 0 6px, #7890989c 6px 7px, #5b757e 7px 9px),
+    #8199a1;
+  box-shadow: inset 0 0 0 3px #8ea3aa;
+  transition: transform 900ms var(--reveal);
+}
+.pass__shutters i + i {
+  inset: 0 0 0 50%;
+  transform: translateX(102%);
+}
+[data-standing="cancelled"] .pass__shutters i {
+  transform: none;
+}
+.pass__shut {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  padding: 0.375rem 0.875rem;
+  transform: translate(-50%, -50%);
+  background: var(--salt);
+  color: var(--rust);
+  font-size: 0.9375rem;
+  box-shadow: 0 0 0 1.5px var(--rust);
+}
+[data-standing="cancelled"] .pass__foil {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.pass__inside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 11% 10%;
+  border-radius: 4px;
+  transform: rotateY(180deg);
+  background: linear-gradient(270deg, rgb(14 42 51 / 0.16), transparent 14%), #eef2ec;
+  color: var(--ink);
+  font-size: calc(var(--w) * 0.05);
+  line-height: 1.4;
+}
+.pass__inside .sign {
+  font-size: calc(var(--w) * 0.1);
+}
+.pass__inside li {
+  padding: 0.55em 0;
+  border-top: 1px solid var(--rule);
+}
+.pass__inside .mark {
+  width: 1.5em;
+  margin-top: auto;
+}
+.pass__kept {
+  min-height: 1.4rem;
+  margin-top: 0.5rem;
+}
+.pass__turn {
+  font-weight: 600;
+}
+/* On its own page it hangs on the clinic's wall, in the light of its own hour. */
+@media (min-width: 1001px) {
+  .page--pass {
+    --lead: clamp(6rem, 15vh, 8.5rem);
+    position: relative;
+  }
+  .page--pass .page__top {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    right: 0;
+  }
+  .page--pass .page__main {
+    display: grid;
+    grid-template: repeat(6, auto) 1fr / minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: clamp(2rem, 4vw, 4rem);
+    align-content: start;
+    justify-items: start;
+    max-width: none;
+    padding-top: var(--lead);
+  }
+  .page--pass .page__main > * {
+    grid-column: 1;
+  }
+  .page--pass .page__main > .hung,
+  .page--pass .pass__stand {
+    grid-column: 2;
+    grid-row: 1 / 8;
+    justify-self: stretch;
+  }
+  .page--pass .pass {
+    /* As large as the wall allows with the menu above it and its button below. */
+    --w: min(33vw, 34rem, (100vh - 9.75rem) / 1.4);
+    --tuck: 0.24;
+    --from-top: max(4.75rem, (100vh - var(--w) * 1.4 - 3.5rem) / 2);
+    display: contents;
+  }
+  .page--pass .pass__stand {
+    position: sticky;
+    top: var(--from-top);
+    z-index: 1;
+    align-self: start;
+    margin-top: calc(var(--from-top) - var(--lead));
+    margin-right: calc(-1 * var(--edge));
+  }
+  .page--pass .pass__facts {
+    width: 100%;
+    margin-top: clamp(1.25rem, 3.4vh, 2.25rem);
+  }
+  .page--pass .sign--page {
+    margin-top: 0.75rem;
+    font-size: clamp(3.25rem, 5.4vw, 6rem);
+  }
+  .page--pass .pass__who {
+    width: 100%;
+  }
+  .page--pass .acts__last {
+    margin-left: 0;
+  }
+  .page--pass .nudge {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+.hung {
+  position: relative;
+  overflow: hidden;
+  min-height: 100vh;
+  margin: calc(-1 * var(--lead)) calc(-1 * var(--edge)) 0 0;
+  background: url(../art/pass/plaster.webp) 0 0 / 56rem;
+}
+/* Four panes of a tall window. They lean with the hour, the way they do in the room. */
+.hung::before,
+.plan__pass::before {
+  content: "";
+  position: absolute;
+  inset: -14% 4% 8%;
+  transform: skewX(calc(var(--lean, 0) * -26deg)) translateX(calc(var(--lean, 0) * 9%));
+  transition: transform 1500ms var(--reveal);
+  background:
+    linear-gradient(90deg, transparent 47.6%, #a4b8be 48.2% 50.4%, transparent 51%),
+    linear-gradient(transparent 53.4%, #a4b8be 53.8% 55.8%, transparent 56.2%),
+    linear-gradient(100deg, rgb(255 251 235 / 0.72), rgb(255 247 222 / 0.5));
+  border-radius: 46% 46% 0 0 / 34% 34% 0 0;
+  filter: blur(3px);
+  opacity: 0.62;
+}
+.hung[data-off]::before {
+  opacity: 0;
+}
+@media (max-width: 1000px) {
+  .hung {
+    display: none;
+  }
+}
+
+/* As an example it is all picture, hung on a stretch of the same wall. */
+.plan__pass .pass {
+  --w: min(27.5vw, 27.5rem);
+  --tuck: 0.12;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0.25rem;
+  justify-items: center;
+}
+.plan__pass .pass__stand {
+  order: -1;
+}
+.plan__pass .pass__facts {
+  text-align: center;
+  gap: 0.25rem;
+  min-height: 3.5rem;
+  align-content: start;
+}
+.plan__pass .pass__standing {
+  justify-self: center;
+  font-weight: 400;
+}
+/* Its day and hour are printed on it, large. Readers still have them as words. */
+.plan__pass :is(.pass__day, .pass__time):not(:first-child) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.plan__pass .pass__day {
+  font-size: 1.75rem;
+}
+.plan__pass .pass__who {
+  display: none;
+}
+
+/* The hours either side. */
+.nudge {
+  margin-top: clamp(3rem, 7vh, 5rem);
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--rule);
+}
+.nudge h2 {
+  margin-bottom: 0.5rem;
+}
+.nudge ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+.nudge a {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem 1rem;
+  border-radius: 3px;
+  background: var(--foam);
+  text-decoration: none;
+  transition: background-color var(--tap) ease;
+}
+.nudge b {
+  font-size: 2.25rem;
+}
+.nudge a:active {
+  background: var(--shallows);
+}
+
+/* ---- Rows --------------------------------------------------------------------------- */
+.rows {
+  border-top: 1px solid var(--rule);
+}
+.rows > li {
+  border-bottom: 1px solid var(--rule);
+}
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 5rem;
+  padding: 0.875rem 0;
+  text-decoration: none;
+  transition: background-color var(--tap) ease;
+}
+.row__who,
+.row__next {
+  display: grid;
+  gap: 0.125rem;
+}
+.row__next {
+  text-align: right;
+}
+.row:active {
+  background: var(--foam);
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: linear-gradient(90deg, transparent, var(--foam) 12% 88%, transparent);
+  }
+  .nudge a:hover {
+    background: var(--shallows);
+  }
+}
+
+/* ---- Visits --------------------------------------------------------------------------- */
+.page--visits .sign--part {
+  font-size: 2.25rem;
+}
+.page--visits section {
+  margin-top: clamp(2.5rem, 6vh, 4rem);
+}
+.visits {
+  margin-top: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+.visits li {
+  border-top: 1px solid var(--rule);
+}
+.visit {
+  grid-template-columns: 12rem minmax(0, 1fr) auto auto;
+}
+.visit__date {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  line-height: 1.25;
+}
+.visit__date .sign {
+  min-width: 2.5rem;
+  font-size: 2.75rem;
+}
+.visit__date .small {
+  display: block;
+}
+.visit__standing {
+  font-size: 0.9375rem;
+}
+.visit[data-standing="cancelled"] .visit__standing {
+  color: var(--rust);
+}
+.visit[data-standing="cancelled"] .time {
+  text-decoration: line-through;
+  text-decoration-color: var(--rust);
+}
+.visits__known .rows {
+  margin-top: 0.75rem;
+}
+
+/* The way in: the room as it was left, seen through the same arch. */
+.signin {
+  display: grid;
+  gap: clamp(2rem, 7vw, 7rem);
+}
+.account {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 30rem;
+}
+.signin .account {
+  margin-top: 1.75rem;
+}
+.signin__note {
+  max-width: 30rem;
+  margin-top: 1.25rem;
+}
+.account__switch {
+  display: flex;
+  gap: 1.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+.account__switch button {
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+  transition:
+    color var(--tap) ease,
+    border-color var(--lift) ease;
+}
+.account__switch button[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--gorse);
+}
+.account__form {
+  display: grid;
+  gap: 1.125rem;
+}
+.account .wrong {
+  color: var(--rust);
+}
+.signin__view {
+  overflow: hidden;
+  border-radius: 50% 50% 0 0 / 38% 38% 0 0;
+}
+.signin__view img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 62%;
+}
+@media (min-width: 801px) {
+  .signin {
+    grid-template-columns: minmax(20rem, 1fr) minmax(0, 1.1fr);
+    align-items: end;
+  }
+  .signin > div {
+    align-self: start;
+    padding-bottom: 3rem;
+  }
+  .page--signin .page__main {
+    padding-bottom: 0;
+  }
+  .signin__view {
+    height: calc(100svh - 9rem);
+    min-height: 30rem;
+  }
+}
+.page--lost .page__main {
+  padding-bottom: 0;
+}
+.lost__view {
+  margin: clamp(2rem, 6vh, 4rem) calc(-1 * var(--edge)) 0;
+  height: min(46vw, 60vh);
+  overflow: hidden;
+}
+.lost__view img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 62%;
+}
+
+/* ---- Team ------------------------------------------------------------------------------- */
+.finder {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 16rem);
+  gap: 1.25rem;
+  margin-top: 2.25rem;
+}
+.people {
+  margin-top: 2rem;
+}
+.people .row {
+  grid-template-columns: 9rem minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 2rem;
+  padding: 1.75rem 0 0;
+}
+.people > li {
+  padding-bottom: 0.25rem;
+}
+.people .portrait {
+  width: 9rem;
+  aspect-ratio: 4 / 5;
+}
+.people .portrait i {
+  font-size: 3.5rem;
+}
+.people .row__who,
+.people .row__next,
+.people .row > .arrow {
+  padding-bottom: 1rem;
+}
+.people .row > .arrow {
+  box-sizing: content-box;
+}
+.people .sign--name {
+  font-size: clamp(2.125rem, 1rem + 3.6vw, 4.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.022em;
+}
+.people__hours {
+  padding: 0.25rem 0 0 11rem;
+}
+.people__hours summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-size: 0.9375rem;
+  list-style: none;
+}
+.people__hours summary::-webkit-details-marker {
+  display: none;
+}
+.people__hours summary::after {
+  content: "";
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-top: -0.25rem;
+  border: solid;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform var(--lift) var(--settle);
+}
+.people__hours[open] summary::after {
+  transform: translateY(0.25rem) rotate(225deg);
+}
+.hours {
+  max-width: 46rem;
+  margin: 0.25rem 0 0.75rem;
+}
+.hours > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: center;
+  min-height: 2rem;
+}
+.hours dt {
+  font-size: 0.9375rem;
+}
+.hours dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  align-items: center;
+  gap: 1.25rem;
+}
+.hours__bar {
+  position: relative;
+  height: 0.625rem;
+  border-radius: 1px;
+  background: var(--foam);
+}
+.hours__bar i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: var(--deep);
+}
+
+/* ---- Questions ---------------------------------------------------------------------------- */
+.dialog {
+  width: min(34rem, 100vw);
+  max-width: none;
+  max-height: 100dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: var(--salt);
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+  transition:
+    transform 260ms var(--settle),
+    opacity 160ms ease;
+  box-shadow: 0 30px 70px -30px rgb(10 29 38 / 0.6);
+  border-radius: 4px;
+}
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+.dialog::backdrop {
+  background: rgb(10 29 38 / 0.6);
+}
+.dialog__paper {
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  display: grid;
+  gap: 1.25rem;
+}
+.dialog .sign--page {
+  font-size: clamp(2.5rem, 6vw, 3.5rem);
+}
+.dialog__facts .half {
+  margin-bottom: 0.75rem;
+}
+.dialog__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.75rem;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 1000px) {
+  .pass,
+  .plan__pass .pass {
+    --w: min(18.5rem, 70vw);
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2rem;
+  }
+  /* No room to lay the cover flat beside the picture, so it stands open at its hinge. */
+  .pass__object {
+    transform: translateX(calc(var(--a) * 9%));
+  }
+  .pass__cover {
+    transform: rotateY(calc(var(--a) * -108deg));
+  }
+  .pass__stand {
+    overflow-x: clip;
+    padding: 0.5rem 0 1rem;
+  }
+  .page--pass .pass__stand {
+    margin: 0 calc(-1 * var(--edge));
+    padding: 2.75rem 0 1.5rem;
+    background: url(../art/pass/plaster.webp) 0 0 / 40rem;
+  }
+  .acts__last {
+    margin-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .finder {
+    grid-template-columns: 1fr;
+  }
+  .people .row {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0 1.125rem;
+  }
+  .people .portrait {
+    grid-row: 1 / 3;
+    width: 6.5rem;
+  }
+  .people .row__who {
+    padding: 0;
+  }
+  .people .row__next {
+    text-align: left;
+    padding: 0.5rem 0;
+  }
+  .people .row > .arrow {
+    display: none;
+  }
+  .people__hours {
+    padding-left: 0;
+  }
+  .hours > div {
+    grid-template-columns: 6.25rem minmax(0, 1fr);
+  }
+  .hours dd {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+    padding: 0.5rem 0;
+  }
+  .rows:not(.people) .row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .rows:not(.people) .row__next {
+    grid-column: 2;
+    text-align: left;
+  }
+  .rows:not(.people) .row .arrow {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .visit {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem 1rem;
+  }
+  .visit__standing {
+    grid-column: 1;
+  }
+  .visit .arrow {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .nudge ul {
+    grid-template-columns: 1fr 1fr;
+  }
+  .signin__view {
+    height: 60vw;
+  }
+  .page--signin .page__main {
+    padding-bottom: 0;
+  }
+}
+
+/* On paper: the facts on the left and the cover on the right, in their own colours. */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  .page__top,
+  .foot,
+  .acts,
+  .hung,
+  .pass__back,
+  .pass__kept,
+  .pass__turn,
+  .nudge,
+  .skip,
+  .page__lead,
+  .dialog {
+    display: none !important;
+  }
+  .page--pass .page__main {
+    display: block;
+    padding: 0;
+    max-width: none;
+  }
+  .page--pass .sign--page {
+    margin: 0 0 8mm;
+    font-size: 34pt;
+  }
+  .page--pass .pass {
+    --w: 62mm;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 62mm;
+    gap: 0 14mm;
+    align-items: start;
+    margin: 0;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page--pass .pass__facts {
+    grid-area: 1 / 1;
+    width: auto;
+    margin: 0;
+  }
+  .page--pass .pass__stand {
+    grid-area: 1 / 2;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .pass__object {
+    --a: 0 !important;
+    transform: none;
+  }
+  /* Paper has no back of a page turned away, so the inside would print over the cover. */
+  .pass__object::before,
+  .pass__inside,
+  .pass__inner {
+    display: none;
+  }
+}

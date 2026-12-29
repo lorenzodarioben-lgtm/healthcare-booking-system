@@ -24,7 +24,7 @@ k6 run -e BASE_URL=http://localhost:30007 load-tests/booking-load.js
 - **Loopback only by default.** Any other host is refused unless you set `ALLOW_NON_LOCAL=true`. Never point this at a production or shared deployment.
 - **Bounded load.** `VUS` above 50 or `DURATION_SECONDS` above 300 is refused, as is any non-integer or non-positive value.
 - **Disposable account.** `setup()` registers one throwaway patient with a generated password. No credential is committed or reused.
-- **No self-inflicted conflicts.** Each iteration is assigned its own 15-minute slot inside the clinician's published availability, and each run gets its own band of future weeks. Two virtual users never request the same slot, and a rerun does not replay the previous run's slots. A `409` in the booking group therefore indicates a real defect, not the test competing with itself.
+- **No self-inflicted conflicts.** `setup()` reads the clinician's free times from `GET /doctors/:id/openings`, and each iteration is assigned its own 15-minute one. Two virtual users never request the same slot, and a rerun is not offered what the previous run booked. If a long run uses up every free time, the remaining iterations skip the booking step. A `409` in the booking group therefore indicates a real defect, not the test competing with itself.
 
 Enable rate limiting only when you intend to measure it: with `RATE_LIMIT_ENABLED=true` the default 30 requests per minute will reject most of the run, which is correct behaviour and a failed load test.
 

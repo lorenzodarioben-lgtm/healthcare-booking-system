@@ -1,16 +1,35 @@
 const { z } = require("zod");
 const { ACTIONS, TARGET_TYPES } = require("../application/audit");
+const {
+  MAX_VISIT_MINUTES,
+  MIN_VISIT_MINUTES,
+  SLOT_CADENCE_MINUTES,
+  daysBetween,
+  isSupportedDate,
+  isSupportedInstant,
+  isTimeZone,
+} = require("../domain/clinic-time");
 
 const AUDIT_ACTIONS = Object.values(ACTIONS);
 const AUDIT_TARGET_TYPES = Object.values(TARGET_TYPES);
 
+// Record ids are PostgreSQL integers. A larger number cannot name a record, and would
+// otherwise reach the database as an out-of-range error.
+const MAX_ID = 2147483647;
+const idSchema = z.number().int().positive().max(MAX_ID);
+const queryIdSchema = z.coerce.number().int().positive().max(MAX_ID);
 const idParamsSchema = z
-  .object({ id: z.coerce.number().int().positive() })
+  .object({ id: queryIdSchema })
   .strict();
 const appointmentStatusSchema = z.enum(["Booked", "Completed", "Cancelled"]);
-const dateTimeSchema = z
-  .union([z.string().datetime({ offset: true }), z.date()])
-  .transform((value) => new Date(value).toISOString());
+const instantSchema = z.union([z.string().datetime({ offset: true }), z.date()]);
+const toInstant = (value) => new Date(value).toISOString();
+const dateTimeSchema = instantSchema
+  .refine(isSupportedInstant, { message: "must be a realistic date and time" })
+  .transform(toInstant);
+// The year limit is for what callers send. A visit stored before it existed must still be
+// readable, or one old typing mistake would make a whole list fail.
+const storedDateTimeSchema = instantSchema.transform(toInstant);
 const appointmentRequestSchema = z
   .object({
     patientName: z.string().trim().min(2).max(120),
@@ -23,51 +42,88 @@ const appointmentRequestSchema = z
 const appointmentResponseSchema = z
   .object({
     ...appointmentRequestSchema.shape,
+    date: storedDateTimeSchema,
     id: z.number().int().positive(),
     patientId: z.number().int().positive().nullable().optional(),
     doctorId: z.number().int().positive().nullable().optional(),
-    startAt: dateTimeSchema.nullable().optional(),
-    endAt: dateTimeSchema.nullable().optional(),
+    startAt: storedDateTimeSchema.nullable().optional(),
+    endAt: storedDateTimeSchema.nullable().optional(),
+    version: z.number().int().positive().optional(),
   })
   .strict();
+function checkSchedule(appointment, context) {
+  const scheduleValues = [
+    appointment.doctorId,
+    appointment.startAt,
+    appointment.endAt,
+  ];
+  if (
+    scheduleValues.some((value) => value !== undefined) &&
+    scheduleValues.some((value) => value === undefined)
+  ) {
+    context.addIssue({
+      code: "custom",
+      message: "doctorId, startAt and endAt must be supplied together",
+      path: ["doctorId"],
+    });
+  }
+  if (
+    appointment.startAt &&
+    appointment.endAt &&
+    new Date(appointment.startAt) >= new Date(appointment.endAt)
+  ) {
+    context.addIssue({
+      code: "custom",
+      message: "endAt must be later than startAt",
+      path: ["endAt"],
+    });
+  }
+}
 // The admin client resubmits a rendered appointment while editing it. Its id is
 // explicitly allowlisted for compatibility, then intentionally ignored by the
 // service which always uses the route id for an update.
 const schedulingRequestSchema = appointmentRequestSchema
   .extend({
-    id: z.number().int().positive().optional(),
-    patientId: z.number().int().positive().optional(),
-    doctorId: z.number().int().positive().optional(),
+    id: idSchema.optional(),
+    patientId: idSchema.optional(),
+    doctorId: idSchema.optional(),
     startAt: dateTimeSchema.optional(),
     endAt: dateTimeSchema.optional(),
   })
-  .superRefine((appointment, context) => {
-    const scheduleValues = [
-      appointment.doctorId,
-      appointment.startAt,
-      appointment.endAt,
-    ];
-    if (
-      scheduleValues.some((value) => value !== undefined) &&
-      scheduleValues.some((value) => value === undefined)
-    ) {
+  .superRefine(checkSchedule);
+// An edit names only what changes. Nothing is defaulted, so leaving out the notes keeps
+// them, and a whole appointment read from the API can still be sent back unchanged:
+// null in a stored record means the same as leaving the field out.
+const keptWhenNull = (schema) =>
+  schema.nullish().transform((value) => value ?? undefined);
+const appointmentUpdateSchema = z
+  .object({
+    id: idSchema.optional(),
+    version: z.number().int().positive().max(MAX_ID).optional(),
+    patientName: z.string().trim().min(2).max(120).optional(),
+    specialist: z.string().trim().min(2).max(120).optional(),
+    date: dateTimeSchema.optional(),
+    status: appointmentStatusSchema.optional(),
+    notes: z.string().trim().max(2000).optional(),
+    patientId: keptWhenNull(idSchema),
+    doctorId: keptWhenNull(idSchema),
+    startAt: keptWhenNull(dateTimeSchema),
+    endAt: keptWhenNull(dateTimeSchema),
+  })
+  .strict()
+  .transform((edit) =>
+    Object.fromEntries(
+      Object.entries(edit).filter(([, value]) => value !== undefined),
+    ),
+  )
+  .superRefine((edit, context) => {
+    checkSchedule(edit, context);
+    if (!Object.keys(edit).some((key) => key !== "id" && key !== "version"))
       context.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "doctorId, startAt and endAt must be supplied together",
-        path: ["doctorId"],
+        code: "custom",
+        message: "at least one field to change is required",
+        path: [],
       });
-    }
-    if (
-      appointment.startAt &&
-      appointment.endAt &&
-      new Date(appointment.startAt) >= new Date(appointment.endAt)
-    ) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "endAt must be later than startAt",
-        path: ["endAt"],
-      });
-    }
   });
 const schedulingResponseSchema = appointmentResponseSchema;
 const availabilitySlotSchema = z
@@ -80,10 +136,10 @@ const availabilitySlotSchema = z
 const APPOINTMENT_MAX_RANGE_DAYS = 366;
 const appointmentListQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(100000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
     status: appointmentStatusSchema.optional(),
-    doctorId: z.coerce.number().int().positive().optional(),
+    doctorId: queryIdSchema.optional(),
     q: z.string().trim().min(1).max(100).optional(),
     sort: z
       .enum(["scheduledAtAsc", "scheduledAtDesc"])
@@ -95,7 +151,7 @@ const appointmentListQuerySchema = z
   .superRefine((query, context) => {
     if (query.from && query.to && new Date(query.from) >= new Date(query.to)) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "from must be earlier than to",
         path: ["from"],
       });
@@ -107,7 +163,7 @@ const appointmentListQuerySchema = z
         APPOINTMENT_MAX_RANGE_DAYS * 86400000
     ) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: `from and to must span at most ${APPOINTMENT_MAX_RANGE_DAYS} days`,
         path: ["to"],
       });
@@ -115,7 +171,7 @@ const appointmentListQuerySchema = z
   });
 const doctorListQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(100000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
     specialty: z.string().trim().min(2).max(120).optional(),
     q: z.string().trim().min(1).max(100).optional(),
@@ -124,7 +180,7 @@ const doctorListQuerySchema = z
   .strict();
 const patientListQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(100000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
     q: z.string().trim().min(1).max(100).optional(),
     sort: z.enum(["nameAsc", "nameDesc"]).default("nameAsc"),
@@ -143,7 +199,7 @@ const patientRequestSchema = z
     dateOfBirth: z
       .string()
       .trim()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(isSupportedDate, { message: "must be a real date, YYYY-MM-DD" })
       .or(z.literal(""))
       .default(""),
     notes: z.string().trim().max(2000).default(""),
@@ -151,6 +207,7 @@ const patientRequestSchema = z
   .strict();
 const patientResponseSchema = patientRequestSchema.extend({
   id: z.number().int().positive(),
+  dateOfBirth: z.string(),
 });
 const doctorRequestSchema = z
   .object({
@@ -176,7 +233,103 @@ const doctorRequestSchema = z
   .strict();
 const doctorResponseSchema = doctorRequestSchema.extend({
   id: z.number().int().positive(),
+  timeZone: z.string().max(64).default("UTC"),
 });
+// What anyone may see without signing in. Operational notes are written by staff for
+// staff, so the public projection has no field for them.
+const publicDoctorResponseSchema = doctorResponseSchema
+  .omit({ notes: true })
+  .strip();
+const availabilityWriteQuerySchema = z
+  .object({
+    timeZone: z
+      .string()
+      .trim()
+      .max(64)
+      .refine(isTimeZone, { message: "must be an IANA time zone" })
+      .optional(),
+  })
+  .strict();
+const OPENINGS_MAX_RANGE_DAYS = 42;
+const localDateSchema = z.string().refine(isSupportedDate, {
+  message: "must be a calendar date, YYYY-MM-DD",
+});
+const durationSchema = z.coerce
+  .number()
+  .int()
+  .min(MIN_VISIT_MINUTES)
+  .max(MAX_VISIT_MINUTES)
+  .refine((value) => value % SLOT_CADENCE_MINUTES === 0, {
+    message: `must be a multiple of ${SLOT_CADENCE_MINUTES} minutes`,
+  })
+  .default(30);
+const doctorOpeningsQuerySchema = z
+  .object({
+    from: localDateSchema.optional(),
+    to: localDateSchema.optional(),
+    duration: durationSchema,
+    excludeAppointmentId: queryIdSchema.optional(),
+  })
+  .strict()
+  .superRefine((query, context) => {
+    if (!query.to) return;
+    const span = query.from ? daysBetween(query.from, query.to) : null;
+    if (span === null || span < 0 || span >= OPENINGS_MAX_RANGE_DAYS) {
+      context.addIssue({
+        code: "custom",
+        message: `to needs a from, and must be within ${OPENINGS_MAX_RANGE_DAYS} days of it`,
+        path: ["to"],
+      });
+    }
+  });
+const nextOpeningsQuerySchema = z
+  .object({
+    doctorIds: z
+      .string()
+      .regex(
+        /^[1-9]\d{0,8}(,[1-9]\d{0,8}){0,29}$/,
+        "must be up to 30 comma-separated positive ids",
+      )
+      .transform((value) => [...new Set(value.split(",").map(Number))]),
+    duration: durationSchema,
+    from: dateTimeSchema.optional(),
+    perDoctor: z.coerce.number().int().min(1).max(12).default(3),
+  })
+  .strict();
+const openingSchema = z.object({
+  startAt: z.string().datetime(),
+  endAt: z.string().datetime(),
+});
+const doctorOpeningsResponseSchema = z
+  .object({
+    doctorId: z.number().int().positive(),
+    timeZone: z.string(),
+    today: z.string(),
+    durationMinutes: z.number().int(),
+    cadenceMinutes: z.number().int(),
+    hoursPublished: z.boolean(),
+    days: z.array(
+      z
+        .object({
+          date: z.string(),
+          status: z.enum(["open", "full", "closed", "past"]),
+          slots: z.array(openingSchema.strict()),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+const nextOpeningsResponseSchema = z.array(
+  z
+    .object({
+      doctorId: z.number().int().positive(),
+      timeZone: z.string(),
+      hoursPublished: z.boolean(),
+      horizonDays: z.number().int(),
+      next: z.array(openingSchema.strict()),
+    })
+    .strict(),
+);
 const statsResponseSchema = z.object({
   total: z.number().int().nonnegative(),
   booked: z.number().int().nonnegative(),
@@ -296,19 +449,26 @@ module.exports = {
   appointmentListQuerySchema,
   appointmentRequestSchema,
   appointmentResponseSchema,
+  appointmentUpdateSchema,
   auditEventResponseSchema,
   auditSearchQuerySchema,
   availabilitySlotSchema,
+  availabilityWriteQuerySchema,
   doctorListQuerySchema,
+  doctorOpeningsQuerySchema,
+  doctorOpeningsResponseSchema,
   doctorRequestSchema,
   doctorResponseSchema,
   idParamsSchema,
   loginRequestSchema,
   loginResponseSchema,
+  nextOpeningsQuerySchema,
+  nextOpeningsResponseSchema,
   passwordSchema,
   patientListQuerySchema,
   patientRequestSchema,
   patientResponseSchema,
+  publicDoctorResponseSchema,
   registrationRequestSchema,
   schedulingRequestSchema,
   schedulingResponseSchema,
