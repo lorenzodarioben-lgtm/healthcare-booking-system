@@ -3,6 +3,7 @@
 python edit.py <work> <ffmpeg> film | page [quality] | look <picture number> ...
 """
 import json
+import os
 import subprocess
 import sys
 from functools import lru_cache
@@ -189,11 +190,16 @@ if mode == "look":
 elif mode == "film":
     media.mkdir(parents=True, exist_ok=True)
     out = media / "harbour-health.mp4"
-    pipe = subprocess.Popen([ffmpeg, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H + BAR}", "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-threads", "6", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-g", "120", "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
+    master = work / "master.mp4"
+    pipe = subprocess.Popen([ffmpeg, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H + BAR}", "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-threads", "6", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-g", "120", str(master)], stdin=subprocess.PIPE)
     for n in range(len(plan)):
         pipe.stdin.write(picture(n).tobytes())
     pipe.stdin.close()
     pipe.wait()
+    # GitHub's own player turns away anything much over nine megabytes, so the size is chosen first and the quality follows.
+    rate = round(9.3e6 * 8 / (len(plan) / FPS) / 1000)
+    for go, end in ((1, ["-f", "null", os.devnull]), (2, ["-movflags", "+faststart", str(out)])):
+        subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(master), "-c:v", "libx264", "-preset", "slower", "-b:v", f"{rate}k", "-threads", "6", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-g", "300", "-pass", str(go), "-passlogfile", str(work / "passes"), "-an", *end], check=True)
     print(out.name, round(len(plan) / FPS, 1), "s", round(out.stat().st_size / 1e6, 2), "MB")
 else:
     media.mkdir(parents=True, exist_ok=True)
