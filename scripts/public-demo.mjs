@@ -33,6 +33,11 @@ run(`npx vite build --outDir "${site}" --emptyOutDir`, join(root, "frontend"), {
   VITE_CLEARED_NIGHTLY: "true",
 });
 copyFileSync(join(root, "cloudflare/headers.txt"), join(site, "_headers"));
+// The README's film. GitHub only offers it as a download, so the clinic plays it.
+copyFileSync(
+  join(root, "docs/media/harbour-health.mp4"),
+  join(site, "film.mp4"),
+);
 
 // A key of its own for every local run. The live one is kept by Cloudflare and was set
 // with `wrangler secret put JWT_SECRET`; nothing here ever reads it back.

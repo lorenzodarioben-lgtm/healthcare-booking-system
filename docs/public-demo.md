@@ -21,6 +21,7 @@ PostgreSQL refuses two visits at one time with an exclusion constraint. SQLite h
 - Every night at three on the clinic's clock, everything is deleted and the fictional people, hours and visits are made again. Accounts made by visitors go too, and the site says so.
 - There is no staff account, so the staff desk can be seen only as far as its sign-in page.
 - Health, metrics and cache reports are not reachable from outside.
+- It also plays the README's film at `/film.mp4`, a part at a time, from [film.mjs](../cloudflare/film.mjs).
 - It is one small process in one place. The load figures in this repository were measured on the containers and say nothing about it.
 
 ## Running it

@@ -2,6 +2,7 @@
 // one Durable Object is the clinic: the same Express application the containers run, on
 // the SQLite store beside it. See docs/public-demo.md.
 import { ClinicService } from "./clinic.mjs";
+import { film } from "./film.mjs";
 export { ClinicService };
 
 // The same policy as frontend/nginx.conf.
@@ -79,6 +80,7 @@ export default {
         new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } }),
       );
 
+    if (pathname === "/film.mp4") return film(request, env.ASSETS);
     const file = (name) =>
       env.ASSETS.fetch(
         new Request(new URL(name, url), {

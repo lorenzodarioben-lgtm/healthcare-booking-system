@@ -27,4 +27,4 @@ In the race drawing a dash's distance from the horizon is its place in the order
 
 ## The film
 
-Pages are filmed at 60 pictures a second on a virtual clock, so the footage is as smooth as the design however busy the machine is. The long film keeps all 60. The two moving pictures on the front page play 30, because a browser has to unpack those without help. The replay in the Observatory is the site's own recording. The people are invented.
+Pages are filmed at 60 pictures a second on a virtual clock, so the footage is as smooth as the design however busy the machine is. The long film keeps all 60, and `npm run demo:deploy` puts it on the public clinic as `/film.mp4`, because GitHub only offers it as a download. The two moving pictures on the front page play 30, because a browser has to unpack those without help. The replay in the Observatory is the site's own recording. The people are invented.

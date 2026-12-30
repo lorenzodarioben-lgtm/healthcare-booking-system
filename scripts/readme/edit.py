@@ -196,7 +196,7 @@ elif mode == "film":
         pipe.stdin.write(picture(n).tobytes())
     pipe.stdin.close()
     pipe.wait()
-    # GitHub's own player turns away anything much over nine megabytes, so the size is chosen first and the quality follows.
+    # People watch this over a phone connection too, so the size is chosen first and the quality follows.
     rate = round(9.3e6 * 8 / (len(plan) / FPS) / 1000)
     for go, end in ((1, ["-f", "null", os.devnull]), (2, ["-movflags", "+faststart", str(out)])):
         subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(master), "-c:v", "libx264", "-preset", "slower", "-b:v", f"{rate}k", "-threads", "6", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-g", "300", "-pass", str(go), "-passlogfile", str(work / "passes"), "-an", *end], check=True)

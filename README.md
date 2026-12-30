@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://harbour-health.lorenzodarioben.workers.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/open-dark.svg"><img src="docs/media/open-light.svg" width="30%" alt="Open the clinic"></picture></a>
-  <a href="docs/media/harbour-health.mp4"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/film-button-dark.svg"><img src="docs/media/film-button-light.svg" width="30%" alt="Watch the film"></picture></a>
+  <a href="https://harbour-health.lorenzodarioben.workers.dev/film.mp4"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/film-button-dark.svg"><img src="docs/media/film-button-light.svg" width="30%" alt="Watch the film"></picture></a>
   <a href="https://harbour-health.lorenzodarioben.workers.dev/observatory"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/race-button-dark.svg"><img src="docs/media/race-button-light.svg" width="30%" alt="See the race"></picture></a>
 </p>
 
@@ -22,14 +22,14 @@ Harbour Health is a booking platform for a made-up clinic by the water. Its fron
 
 ## Come in
 
-<p align="center"><a href="docs/media/harbour-health.mp4" title="Watch the whole film">
+<p align="center"><a href="https://harbour-health.lorenzodarioben.workers.dev/film.mp4" title="Watch the whole film">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/film-still.webp">
   <source type="image/avif" srcset="docs/media/film.avif">
   <img src="docs/media/film-still.webp" width="100%" alt="The site in use. A time is chosen and booked, staff move a visit to a better hour, and two people ask for the same half-hour. Then the sun is dragged from first light to moonlight and the room changes with it.">
 </picture></a></p>
 
-<p align="center"><sub>This is the running site, talking to the running service. <a href="docs/media/harbour-health.mp4"><b>The whole film</b></a> is 65 silent seconds and goes further in.</sub></p>
+<p align="center"><sub>This is the running site, talking to the running service. <a href="https://harbour-health.lorenzodarioben.workers.dev/film.mp4"><b>The whole film</b></a> is 65 silent seconds and goes further in.</sub></p>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/rule-2-dark.svg"><img src="docs/media/rule-2-light.svg" width="100%" alt="The sun is at midday"></picture>
 
@@ -114,7 +114,7 @@ Then open <http://localhost:30080>. The staff desk is at `/admin`, and the sign-
 
 | How it’s checked |                                                                                             |
 | ---------------: | :------------------------------------------------------------------------------------------ |
-|          **231** | unit tests across the two services, the site and its scripts                                 |
+|          **233** | unit tests across the two services, the site and its scripts                                 |
 |           **79** | browser journeys, from a first booking to a lost answer to a keyboard-only move              |
 |            **1** | command, `npm run verify:phase1`, that builds it all, breaks each part in turn and cleans up |
 
