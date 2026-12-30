@@ -98,8 +98,12 @@ export default {
       return answer(await file("/app.html"), { cache: "no-cache" });
     const found = await file(pathname);
     if (found.status !== 404) return answer(found);
+    // Moments after a release a file may not have arrived yet. A browser that remembered
+    // that it was missing would show an empty page long after it had.
     if (/^\/(assets|fonts)\//.test(pathname))
-      return answer(new Response("Not found", { status: 404 }));
+      return answer(new Response("Not found", { status: 404 }), {
+        cache: "no-store",
+      });
     const lost = await env.ASSETS.fetch(
       new Request(new URL("/app.html", url), { method: request.method }),
     );
