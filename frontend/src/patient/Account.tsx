@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { ApiError } from "../lib/api.ts";
+import { CLEARED_NIGHTLY } from "../lib/host.ts";
 import {
   patientSession,
   useSession,
@@ -190,7 +191,9 @@ export function Account({
             "fullName",
             "Name",
             { type: "text", autocomplete: "name", maxLength: 120 },
-            "A made-up name is best. This is a demonstration.",
+            CLEARED_NIGHTLY
+              ? "A made-up name is best. This is a demonstration, and it’s cleared every night."
+              : "A made-up name is best. This is a demonstration.",
           )}
         {field("email", "Email", {
           type: "email",

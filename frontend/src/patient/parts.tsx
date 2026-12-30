@@ -2,6 +2,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, type Doctor, type Slot } from "../lib/api.ts";
+import { CLEARED_NIGHTLY } from "../lib/host.ts";
 import { reducedMotion, useReducedMotion } from "../lib/motion.ts";
 import { patientSession, useSession } from "../lib/session.ts";
 import { addDays, shortDate, timeOf, wall } from "../lib/time.ts";
@@ -140,6 +141,7 @@ export function Foot() {
         Harbour Health is a fictional clinic, built as a demonstration. The
         people, times and visits are sample data, so please don’t enter real
         health information.
+        {CLEARED_NIGHTLY && " Accounts and visits made here are cleared every night."}
       </p>
     </footer>
   );

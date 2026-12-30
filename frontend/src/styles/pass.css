@@ -679,6 +679,10 @@
     min-height: 30rem;
   }
 }
+/* A g stands right above a tall d where this breaks on a phone. */
+.page--lost .sign--page {
+  line-height: 1.06;
+}
 .page--lost .page__main {
   padding-bottom: 0;
 }

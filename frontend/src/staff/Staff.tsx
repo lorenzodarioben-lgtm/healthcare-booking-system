@@ -1,6 +1,7 @@
 import "../styles/staff.css";
 import { useEffect, useState } from "preact/hooks";
 import { navigate, useArrival, usePlace } from "../lib/router.ts";
+import { CLEARED_NIGHTLY } from "../lib/host.ts";
 import { staffSession, useSession } from "../lib/session.ts";
 import { Waiting, Wordmark } from "../ui/atoms.tsx";
 import { View } from "./View.tsx";
@@ -44,7 +45,10 @@ function Door() {
         <a class="link" href="/">
           Go to the clinic
         </a>
-        <p class="small">A fictional clinic. Every person and visit here is sample data.</p>
+        <p class="small">
+          A fictional clinic. Every person and visit here is sample data.
+          {CLEARED_NIGHTLY && " Nobody has a staff account on this public copy."}
+        </p>
       </div>
       <View />
     </main>

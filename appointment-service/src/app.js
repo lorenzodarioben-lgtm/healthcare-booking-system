@@ -17,7 +17,9 @@ const { errorHandler } = require("./http/errors");
 const { correlationMiddleware } = require("./http/correlation");
 const { securityHeaders } = require("./http/security-headers");
 
-function createApp({ config, repositories, database = { query: async () => ({}) }, now = () => Date.now() }) {
+// gateway holds sessions, counters and short-lived copies. It is Redis unless the host
+// brings its own store with the same few methods.
+function createApp({ config, repositories, database = { query: async () => ({}) }, now = () => Date.now(), gateway = createRedisGateway(config.redis) }) {
   const app = express();
   app.locals.environment = config.environment;
   app.disable("x-powered-by");
@@ -44,7 +46,7 @@ function createApp({ config, repositories, database = { query: async () => ({}) 
   const appointmentService = createAppointmentService({ ...repositories, dispatcher, audit, availability, now });
   const openingsService = createOpeningsService({ ...repositories, availability, now });
   const directoryService = createDirectoryService({ ...repositories, audit });
-  const redis = createRedisGateway(config.redis);
+  const redis = gateway;
   const cache = createCache(redis);
   const rateLimit = createRateLimiter(redis, config.rateLimit);
   const authService = createAuthService(config.auth, repositories, createSessionStore(redis, config.redis), audit);

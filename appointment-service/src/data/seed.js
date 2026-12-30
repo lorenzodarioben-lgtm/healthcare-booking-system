@@ -125,4 +125,4 @@ async function seedDemoVisits(pool, { now = Date.now(), daysBack = 5, daysAhead 
   return { created };
 }
 
-module.exports = { demoVisitsOn, seedDemoVisits, seedDevelopmentData, seedDoctors };
+module.exports = { demoPatients, demoVisitsOn, minutesOf, seedDemoVisits, seedDevelopmentData, seedDoctors, seedPatients };

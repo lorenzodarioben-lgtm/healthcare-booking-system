@@ -2,7 +2,7 @@
 
 ## Product boundary
 
-This is currently an API. The Nginx gateway proxies `/api` and answers `/` with a plain health response; no patient or administrator pages are served. See the [Phase 2 handoff](phase-2-handoff.md).
+The Nginx gateway serves the website for patients and staff and proxies `/api` to the booking service. See the [Phase 2 handoff](phase-2-handoff.md). The [public demonstration](public-demo.md) runs the same service on Cloudflare with fewer parts.
 
 Two kinds of caller use the same API. Patients register, sign in, find a free time, book, move, cancel and see their own history. Administrators manage clinicians and hours, look up patients and run the appointment list.
 
