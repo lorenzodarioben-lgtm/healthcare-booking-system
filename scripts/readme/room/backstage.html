@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Backstage</title>
+  <style>
+    @font-face { font-family: Sign; font-weight: 400 700; src: url(/fonts/caslon-condensed.woff2) }
+    @font-face { font-family: Hand; font-weight: 100 900; src: url(/fonts/hanken.woff2) }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1d26 }
+    canvas { display: block; width: 100vw; height: 100vh }
+    #tags { position: absolute; inset: 0; color: #f4f6f2 }
+    #tags p { position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap; font: 500 19px/1 Sign; letter-spacing: -.005em }
+    #tags p b { display: block; font: 500 27px/1 Sign; letter-spacing: -.02em; margin-bottom: 3px }
+  </style>
+  <canvas></canvas>
+  <div id="tags"></div>
+  <script type="module" src="./backstage.ts"></script>
+</html>

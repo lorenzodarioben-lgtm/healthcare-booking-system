@@ -2,7 +2,7 @@
 
 The backend is ready to build on. This page says how to run it, which calls to make, and what it cannot do. The full contract is in the [API reference](api-reference.md) and [openapi.yaml](openapi.yaml).
 
-Phase 1 made no visual changes. Phase 2 has since built the website in `frontend/`, served by the same gateway. There is still no root README.
+Phase 1 made no visual changes. Phase 2 has since built the website in `frontend/`, served by the same gateway. The [README](../README.md) shows it from the outside.
 
 The clinic on the front page is a live 3D room, drawn from `frontend/src/art/place` by the code in `frontend/src/room`. The page opens with a picture of it and swaps to the room without being asked. Where WebGL 2 is missing or lost, or the visitor is saving data, the pictures stay and everything still works. [Making the clinic](../frontend/tools/room/README.md) says how to rebuild it after a change. Staff pages and the Observatory never download it.
 

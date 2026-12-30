@@ -1,0 +1,18 @@
+# Three API replicas on their own ports, for scripts/readme/drills/run.mjs. Layered over
+# docker-compose.yaml under a separate project name, so it never meets a normal local stack.
+services:
+  appointment-service:
+    ports: !override
+      - "127.0.0.1:31007-31009:3000"
+    environment:
+      # Every drill request comes from one machine. With the limiter on, it would answer first.
+      RATE_LIMIT_ENABLED: "false"
+      OUTBOX_POLL_SECONDS: "5"
+  notification-service:
+    ports: !override
+      - "127.0.0.1:31400:4000"
+  rabbitmq:
+    ports: !reset []
+  frontend:
+    ports: !override
+      - "127.0.0.1:31080:8080"
